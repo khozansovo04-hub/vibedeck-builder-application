@@ -8,7 +8,7 @@ import ExportEventKit from '@/components/export-event-kit'
 import { useAuth } from '@/components/auth-provider'
 import { createClient } from '@/lib/supabase/client'
 
-export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner'; photoSize?: 'compact' | 'standard' | 'hero'; photoFit?: 'face' | 'center' | 'contain' }
+export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'compact' | 'standard' | 'hero'; photoFit?: 'face' | 'center' | 'contain' }
 const starterDeck: Deck = { name: 'Sofia Laurent', niche: 'Beauty · Lifestyle · Wellness', bio: 'I create thoughtful beauty and lifestyle stories for a community that values the little things. From everyday rituals to considered favorites, my work brings people closer to the brands they love.', followers: '248K', views: '86K', engagement: '6.8%', location: 'United States · 72%', packages: '1x Dedicated TikTok + usage rights — $450', email: 'hello@sofialaurent.com', whatsapp: '+1 (212) 555 0148', theme: 'cream', typography: 'vogue', boldHeadings: false, textColor: '#111111', autoContrast: true, pillars: [], photoFrame: 'rounded', photoSize: 'standard', photoFit: 'face' }
 const themes = [
   { id: 'cream', name: 'Editorial Cream' }, { id: 'noir', name: 'Obsidian Noir' }, { id: 'blush', name: 'Blush Atelier' },
@@ -38,6 +38,12 @@ const photoFrameOptions = [
   { id: 'sharp' as const, name: 'Sharp Editorial Rectangle', symbol: '□' },
   { id: 'pill' as const, name: 'Organic Pill / Capsule', symbol: '◆' },
   { id: 'banner' as const, name: 'Full-Bleed Header Banner', symbol: '—' },
+  { id: 'oval' as const, name: 'Portrait Oval', symbol: '◯' },
+  { id: 'diamond' as const, name: 'Diamond', symbol: '◇' },
+  { id: 'hexagon' as const, name: 'Hexagon', symbol: '⬡' },
+  { id: 'angled' as const, name: 'Angled Editorial', symbol: '▱' },
+  { id: 'polaroid' as const, name: 'Polaroid', symbol: '▣' },
+  { id: 'wave' as const, name: 'Soft Wave', symbol: '≈' },
 ]
 const photoSizeOptions = [
   { id: 'compact' as const, name: 'Compact', desc: 'Small subtle portrait' },
