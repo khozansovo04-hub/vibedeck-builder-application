@@ -1,0 +1,269 @@
+'use client'
+
+import Image from 'next/image'
+import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowRight, Copy, Eye, ExternalLink, LoaderCircle, LogOut, Monitor, Send, Sparkles, Smartphone } from 'lucide-react'
+import ExportEventKit from '@/components/export-event-kit'
+import { useAuth } from '@/components/auth-provider'
+import { createClient } from '@/lib/supabase/client'
+
+export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner'; photoSize?: 'compact' | 'standard' | 'hero'; photoFit?: 'face' | 'center' | 'contain' }
+const starterDeck: Deck = { name: 'Sofia Laurent', niche: 'Beauty · Lifestyle · Wellness', bio: 'I create thoughtful beauty and lifestyle stories for a community that values the little things. From everyday rituals to considered favorites, my work brings people closer to the brands they love.', followers: '248K', views: '86K', engagement: '6.8%', location: 'United States · 72%', packages: '1x Dedicated TikTok + usage rights — $450', email: 'hello@sofialaurent.com', whatsapp: '+1 (212) 555 0148', theme: 'cream', typography: 'vogue', boldHeadings: false, textColor: '#111111', autoContrast: true, pillars: [], photoFrame: 'rounded', photoSize: 'standard', photoFit: 'face' }
+const themes = [
+  { id: 'cream', name: 'Editorial Cream' }, { id: 'noir', name: 'Obsidian Noir' }, { id: 'blush', name: 'Blush Atelier' },
+  { id: 'emerald', name: 'Emerald Velvet' }, { id: 'sapphire', name: 'Midnight Sapphire' }, { id: 'sage', name: 'Sage Botanical' },
+  { id: 'espresso', name: 'Espresso Silk' }, { id: 'burgundy', name: 'Burgundy Chateau' }, { id: 'pearl', name: 'Pearl Minimal' },
+  { id: 'lavender', name: 'Lavender Mist' }, { id: 'terracotta', name: 'Terracotta Sun' }, { id: 'titanium', name: 'Cyber Titanium' },
+] as const
+const typographyStyles = [
+  { id: 'vogue', name: 'Vogue Editorial Serif' }, { id: 'power', name: 'Bold Power Sans' },
+  { id: 'whisper', name: 'Whisper Light' }, { id: 'parisian', name: 'Parisian Italic' },
+  { id: 'atelier', name: 'Atelier Script' }, { id: 'caps', name: 'Luxury All-Caps' },
+  { id: 'mono', name: 'Modern Tech Mono' }, { id: 'didone', name: 'High-Contrast Didone' },
+  { id: 'runway', name: 'Condensed Runway' }, { id: 'humanist', name: 'Warm Humanist' },
+] as const
+const inkPresets = [
+  { label: 'Obsidian Black', value: '#111111' }, { label: 'Pure Ivory', value: '#FAF8F5' },
+  { label: 'Champagne Gold', value: '#C89B3C' }, { label: 'Deep Espresso', value: '#2C1E16' },
+  { label: 'Rose Gold', value: '#B76E79' }, { label: 'Slate Charcoal', value: '#334155' },
+  { label: 'Pure White', value: '#FFFFFF' }, { label: 'Solar Yellow', value: '#F4C542' },
+  { label: 'Botanical Green', value: '#2F7A59' }, { label: 'Ocean Blue', value: '#168AAD' },
+  { label: 'Violet Ink', value: '#6554C0' }, { label: 'Plum Velvet', value: '#8A4568' },
+]
+const photoFrameOptions = [
+  { id: 'arch' as const, name: 'Luxury Arch', symbol: '𝐀' },
+  { id: 'circle' as const, name: 'Circle', symbol: '●' },
+  { id: 'rounded' as const, name: 'Soft Rounded Square', symbol: '■' },
+  { id: 'sharp' as const, name: 'Sharp Editorial Rectangle', symbol: '□' },
+  { id: 'pill' as const, name: 'Organic Pill / Capsule', symbol: '◆' },
+  { id: 'banner' as const, name: 'Full-Bleed Header Banner', symbol: '—' },
+]
+const photoSizeOptions = [
+  { id: 'compact' as const, name: 'Compact', desc: 'Small subtle portrait' },
+  { id: 'standard' as const, name: 'Standard', desc: 'Balanced editorial size' },
+  { id: 'hero' as const, name: 'Hero Statement', desc: 'Large bold showcase' },
+]
+const photoFitOptions = [
+  { id: 'face' as const, name: 'Top / Face', desc: 'Focus on face' },
+  { id: 'center' as const, name: 'Center', desc: 'Centered framing' },
+  { id: 'contain' as const, name: 'Full Frame / Contain', desc: 'Show all content' }
+]
+const recentViews = [{ city: 'New York, US', when: '1m 42s ago', device: 'Desktop' }, { city: 'London, UK', when: '18m ago', device: 'Mobile' }, { city: 'Los Angeles, US', when: '2h ago', device: 'Desktop' }]
+
+type DashboardProps = { initialUser?: { id: string; email?: string }; initialDeck?: Partial<Deck>; initialSlug?: string; initialViews?: { source: string | null; viewed_at: string }[]; initialInquiries?: { id: string; brand_name: string; email: string; message: string; created_at: string }[] }
+
+export default function DashboardStudio({ initialUser, initialDeck, initialSlug, initialViews = [], initialInquiries = [] }: DashboardProps) {
+  const [deck, setDeck] = useState<Deck>({ ...starterDeck, ...initialDeck } as Deck)
+  const [activeTab, setActiveTab] = useState<'edit' | 'share'>('edit')
+  const { user: authUser, initialized: authInitialized } = useAuth()
+  const user = authInitialized ? authUser : initialUser ?? null
+  const [savedViews, setSavedViews] = useState(initialViews)
+  const [savedInquiries, setSavedInquiries] = useState(initialInquiries)
+
+  const [authOpen, setAuthOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
+  const [authError, setAuthError] = useState('')
+  const [authMessage, setAuthMessage] = useState('')
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [polishing, setPolishing] = useState(false)
+  const [polishError, setPolishError] = useState('')
+  const [generatingDeck, setGeneratingDeck] = useState(false)
+  const [generationStatus, setGenerationStatus] = useState('')
+  const [generatedPitch, setGeneratedPitch] = useState(initialDeck?.pitch ?? '')
+  const [pitchCopying, setPitchCopying] = useState(false)
+  const [pitchCopied, setPitchCopied] = useState(false)
+  const [savedSlug, setSavedSlug] = useState(initialSlug ?? '')
+  const [status, setStatus] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
+  const supabase = createClient()
+
+  const loadSavedDeck = useCallback(async (userId: string) => {
+    const { data } = await supabase.from('vibedeck_decks').select('id, slug, content').eq('user_id', userId).order('updated_at', { ascending: false }).limit(1).maybeSingle()
+    if (!data) return
+    const content = data.content as Partial<Deck> & { packages?: string[] }
+    setDeck({ ...starterDeck, ...content, packages: Array.isArray(content.packages) ? content.packages.join('\n') : content.packages ?? starterDeck.packages })
+    setGeneratedPitch(typeof content.pitch === 'string' ? content.pitch : '')
+    setSavedSlug(data.slug)
+    const [views, inquiries] = await Promise.all([
+      supabase.from('vibedeck_views').select('source, viewed_at').eq('deck_id', data.id).order('viewed_at', { ascending: false }).limit(20),
+      supabase.from('vibedeck_inquiries').select('id, brand_name, email, message, created_at').eq('deck_id', data.id).order('created_at', { ascending: false }).limit(20),
+    ])
+    setSavedViews(views.data ?? [])
+    setSavedInquiries(inquiries.data ?? [])
+  }, [supabase])
+
+  useEffect(() => {
+    if (!user) return
+    if (authOpen) {
+      setAuthOpen(false)
+      setAuthError('')
+      setAuthMessage('')
+      setStatus('Signed in successfully.')
+    }
+    if (user.id !== initialUser?.id) void loadSavedDeck(user.id)
+  }, [user?.id, initialUser?.id, authOpen, loadSavedDeck])
+
+  const requestSignInLink = async () => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        shouldCreateUser: authMode === 'sign-up',
+        emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`,
+        ...(authMode === 'sign-up' ? { data: { display_name: deck.name } } : {}),
+      },
+    })
+    return error
+  }
+
+  const update = (key: keyof Deck, value: string) => setDeck((prev) => ({ ...prev, [key]: value }))
+  const handleAuthSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBusy(true)
+    setAuthError('')
+    setAuthMessage('')
+
+    try {
+      const error = await requestSignInLink()
+      if (error) {
+        setAuthError(error.status === 429 || /rate limit|too many/i.test(error.message)
+          ? 'Too many attempts. Please wait a moment and try again.'
+          : 'We could not send a sign-in link right now. Please try again.')
+      } else {
+        setAuthMessage("Check your email and click the 'Sign in' link — this page will automatically log you in the moment you click it!")
+      }
+    } catch {
+      setAuthError('We could not send a sign-in link right now. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openAuth = (mode: 'sign-in' | 'sign-up') => {
+    setAuthMode(mode)
+    setAuthError('')
+    setAuthMessage('')
+    setAuthOpen(true)
+  }
+
+  const closeAuth = () => {
+    setAuthOpen(false)
+    setAuthError('')
+    setAuthMessage('')
+  }
+  const polishBio = async () => {
+    setPolishing(true); setPolishError('')
+    try {
+      const response = await fetch('/api/polish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bio: deck.bio, name: deck.name, niche: deck.niche }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error)
+      update('bio', result.bio)
+      setPolishError('Bio polished ✨')
+    } catch (error) { setPolishError(error instanceof Error ? error.message : 'Could not polish your bio.') }
+    setPolishing(false)
+  }
+  const generateFullDeck = async () => {
+    setGeneratingDeck(true)
+    setGenerationStatus('')
+    try {
+      const response = await fetch('/api/generate-deck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: deck.name, niche: deck.niche, followers: deck.followers, views: deck.views, engagement: deck.engagement, location: deck.location, bio: deck.bio }),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || typeof result?.bio !== 'string' || !Array.isArray(result?.packages) || result.packages.length !== 3 || !Array.isArray(result?.pillars) || result.pillars.length !== 3 || typeof result?.pitch !== 'string') {
+        throw new Error(typeof result?.error === 'string' ? result.error : 'We could not generate your full deck. Please try again.')
+      }
+      setDeck((current) => ({ ...current, bio: result.bio, packages: result.packages.join('\n'), pillars: result.pillars, pitch: result.pitch }))
+      setGeneratedPitch(result.pitch)
+      setPitchCopied(false)
+      setGenerationStatus(result.fallback ? 'Your full deck is drafted with smart defaults.' : 'Your full deck is ready to pitch.')
+    } catch (error) {
+      setGenerationStatus(error instanceof Error ? error.message : 'We could not generate your full deck. Please try again.')
+    } finally {
+      setGeneratingDeck(false)
+    }
+  }
+  const saveDeck = async (content: Deck) => {
+    if (!user) { openAuth('sign-in'); return null }
+    setBusy(true)
+    setStatus('')
+    try {
+      const slug = savedSlug || `${content.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${crypto.randomUUID().slice(0, 6)}`
+      const payload = { ...content, packages: content.packages.split('\n').filter(Boolean) }
+      const { data, error } = await supabase.from('vibedeck_decks').upsert({ user_id: user.id, slug, content: payload, published: true, updated_at: new Date().toISOString() }, { onConflict: 'slug' }).select('slug').single()
+      if (error) {
+        setStatus('Could not publish your deck. Please try again.')
+        return null
+      }
+      setSavedSlug(data.slug)
+      return data.slug
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    if (!user || !savedSlug) return
+    const timeout = window.setTimeout(() => {
+      void saveDeck(deck).then((slug) => {
+        if (slug) setStatus('Photo styling saved to your live deck.')
+      })
+    }, 450)
+    return () => window.clearTimeout(timeout)
+  }, [deck.photoFrame, deck.photoSize, deck.photoFit])
+
+  const publishDeck = async () => {
+    const slug = await saveDeck(deck)
+    if (slug) { setStatus('Your deck is live and ready to share.'); setActiveTab('share') }
+  }
+  const signOut = async () => { await supabase.auth.signOut(); setSavedSlug(''); setStatus('Demo mode is ready whenever you are.') }
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/deck/${savedSlug || 'sofia-laurent'}` : `/deck/${savedSlug || 'sofia-laurent'}`
+  const copyLink = async () => { await navigator.clipboard.writeText(shareUrl); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
+  const saveLuxuryPdf = async () => {
+    const printWindow = window.open('about:blank', '_blank')
+    if (!printWindow) { setStatus('Allow pop-ups to prepare your luxury PDF.'); return }
+    printWindow.document.write('<title>Preparing your VibeDeck</title><p style="font:16px sans-serif;padding:32px">Preparing your luxury deck…</p>')
+    const slug = await saveDeck(deck)
+    if (slug) printWindow.location.href = `${window.location.origin}/deck/${slug}?print=1`
+    else printWindow.close()
+  }
+  const copyPitch = async () => {
+    if (!user) {
+      setStatus('Sign in to publish your deck link and copy your brand pitch.')
+      openAuth('sign-in')
+      return
+    }
+    setPitchCopying(true)
+    try {
+      const slug = await saveDeck(deck)
+      if (!slug) return
+      const deckUrl = `${window.location.origin}/deck/${slug}`
+      const text = `Subject: A creative partnership with ${deck.name}\n\nHi [Brand Team],\n\n${generatedPitch}\n\nMy VibeDeck media kit: ${deckUrl}\n\nBest,\n${deck.name}`
+      await navigator.clipboard.writeText(text)
+      setPitchCopied(true)
+      setStatus('Your deck is live and the brand pitch is copied.')
+      window.setTimeout(() => setPitchCopied(false), 2200)
+    } catch {
+      setStatus('We could not copy the pitch. Please check clipboard permissions and try again.')
+    } finally {
+      setPitchCopying(false)
+    }
+  }
+  const field = (label: string, key: keyof Deck, value: string, multiline = false) => <div className="editor-field" key={key}><label htmlFor={`field-${key}`}>{label}</label>{multiline ? <textarea id={`field-${key}`} value={value} onChange={(event) => update(key, event.target.value)} /> : <input id={`field-${key}`} value={value} onChange={(event) => update(key, event.target.value)} />}</div>
+  const previewStyle: React.CSSProperties & { '--deck-ink'?: string } = { ...(previewMode === 'mobile' ? { maxWidth: 390, margin: '0 auto', borderRadius: 18, overflow: 'hidden' } : {}), ...(deck.autoContrast === false ? { '--deck-ink': deck.textColor || '#111111' } : {}) }
+
+  return <main className="dashboard"><header className="studio-topbar"><Link href="/" className="wordmark"><span className="brand-symbol">v.</span> vibedeck</Link><div className="studio-top-actions"><span>{user ? `Signed in as ${user.email}` : 'INSTANT PREVIEW · DEMO MODE'}</span>{user ? <button className="button button-outline" onClick={signOut}><LogOut size={13}/> Sign out</button> : <button className="button button-outline" onClick={() => openAuth('sign-in')}>Log in / Sign up</button>}<button className="button button-dark" onClick={publishDeck} disabled={busy}>{busy ? <LoaderCircle size={13} className="spin"/> : null} {savedSlug ? 'Update deck' : 'Publish deck'} <ArrowRight size={13}/></button></div></header>
+    <div className="studio-layout"><aside className="editor-panel"><div className="studio-heading"><div><h1>Your deck, your way.</h1><p>Make your first impression a little more you.</p></div><button className="button button-outline" style={{padding:'8px 10px',fontSize:8}} onClick={()=>{setActiveTab(activeTab==='edit'?'share':'edit')}}>{activeTab==='edit'?'Share & track':'Edit deck'}</button></div>
+      <button className="full-deck-button" onClick={generateFullDeck} disabled={generatingDeck || busy} aria-busy={generatingDeck} aria-label="✨ Generate Full Deck with AI">{generatingDeck?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16} aria-hidden="true"/>}{generatingDeck?'Building your full deck…':'Generate Full Deck with AI'}</button>{generationStatus&&<p className="generation-status" role="status" aria-live="polite">{generationStatus}</p>}
+      <div className="editor-group"><div className="editor-group-head"><h2>01 — THE LOOK</h2><span>COLOR, TYPE & INK</span></div><div className="theme-picker" aria-label="Choose a deck color canvas">{themes.map(({id,name})=><button type="button" key={id} className={`theme-choice ${deck.theme===id?'active':''}`} aria-pressed={deck.theme===id} onClick={()=>update('theme',id)}><span className={`theme-swatch ${id}`} aria-hidden="true"/>{name}</button>)}</div><div className="look-control-block"><div className="look-control-title"><span>Typography &amp; Writing Style</span><small>10 SIGNATURE FONTS</small></div><div className="typography-picker" role="group" aria-label="Typography and writing style">{typographyStyles.map(({id,name})=><button key={id} type="button" className={`typography-choice ${deck.typography===id?'active':''}`} aria-pressed={deck.typography===id} onClick={()=>update('typography',id)}>{name}</button>)}</div><label className="bold-toggle"><input type="checkbox" checked={Boolean(deck.boldHeadings)} onChange={event=>setDeck(current=>({...current,boldHeadings:event.target.checked}))}/><span>Bold Headings</span><small>Mix bold weight with any font style</small></label></div><div className="look-control-block photo-studio"><div className="look-control-title"><span>Photo Frame &amp; Size</span><small>PORTRAIT STYLING</small></div><span className="photo-control-label">Frame shape</span><div className="photo-frame-options" role="group" aria-label="Photo frame shape">{photoFrameOptions.map(({id,name})=><button key={id} type="button" className={`photo-frame-option ${deck.photoFrame===id?'active':''}`} aria-pressed={deck.photoFrame===id} onClick={()=>setDeck(current=>({...current,photoFrame:id}))}><span className={`photo-frame-icon frame-icon-${id}`} aria-hidden="true"><i/></span><span>{name}</span></button>)}</div><span className="photo-control-label">Photo size</span><div className="photo-size-options" role="group" aria-label="Photo size">{photoSizeOptions.map(({id,name,desc})=><button key={id} type="button" className={`photo-size-option ${deck.photoSize===id?'active':''}`} aria-pressed={deck.photoSize===id} onClick={()=>setDeck(current=>({...current,photoSize:id}))}><strong>{name}</strong><small>{desc}</small></button>)}</div><span className="photo-control-label">Focus position</span><div className="photo-fit-options" role="group" aria-label="Focus position">{photoFitOptions.map(({id,name,desc})=><button key={id} type="button" className={`photo-fit-option ${deck.photoFit===id?'active':''}`} aria-pressed={deck.photoFit===id} title={desc} onClick={()=>setDeck(current=>({...current,photoFit:id}))}>{name}</button>)}</div></div><div className="look-control-block"><div className="look-control-title"><span>Text Color</span><label className="auto-contrast-toggle"><input type="checkbox" checked={deck.autoContrast!==false} onChange={event=>setDeck(current=>({...current,autoContrast:event.target.checked}))}/> Auto Contrast</label></div><div className="ink-presets" role="group" aria-label="Text color presets">{inkPresets.map(({label,value})=><button key={value} type="button" className={`ink-preset ${deck.textColor===value&&deck.autoContrast===false?'active':''}`} style={{backgroundColor:value}} aria-label={label} aria-pressed={deck.textColor===value&&deck.autoContrast===false} onClick={()=>{setDeck(current=>({...current,textColor:value,autoContrast:false}))}}/>)}</div><label className="custom-ink-picker">Custom ink<input type="color" value={deck.textColor||'#111111'} onChange={event=>{setDeck(current=>({...current,textColor:event.target.value,autoContrast:false}))}}/></label></div></div>
+      {activeTab==='edit'?<><div className="editor-group"><div className="editor-group-head"><h2>02 — YOUR STORY</h2><span>THE HUMAN BEHIND THE HANDLE</span></div>{field('Creator / brand name','name',deck.name)}{field('Niche tagline','niche',deck.niche)}<div className="editor-field"><label htmlFor="field-bio">A short introduction</label><textarea id="field-bio" value={deck.bio} onChange={event=>update('bio',event.target.value)}/><button className="ai-polish" onClick={polishBio} disabled={polishing}>{polishing?<LoaderCircle size={12} className="spin"/>:<Sparkles size={12}/>} {polishing?'Finding the right words':'AI polish bio'}</button>{polishError&&<small className="auth-error">{polishError}</small>}</div></div>
+      <div className="editor-group"><div className="editor-group-head"><h2>03 — THE NUMBERS</h2><span>AUDIENCE AT A GLANCE</span></div><div className="field-grid">{field('Followers','followers',deck.followers)}{field('Average views','views',deck.views)}{field('Engagement rate','engagement',deck.engagement)}{field('Top audience','location',deck.location)}</div></div>
+      <div className="editor-group"><div className="editor-group-head"><h2>04 — THE OFFER</h2><span>LET THEM PICTURE IT</span></div>{field('Collaboration packages','packages',deck.packages,true)}</div>
+      {generatedPitch&&<article className="pitch-card" aria-labelledby="pitch-card-title"><div className="pitch-card-heading"><span>BRAND OUTREACH</span><span className="pitch-ready-dot" aria-hidden="true"/></div><h3 id="pitch-card-title">Ready-to-Send Brand Pitch</h3><p>{generatedPitch}</p><div className="pitch-link-preview">{savedSlug?shareUrl:'Your published VibeDeck link is added when you copy the pitch.'}</div><button type="button" className="pitch-copy-button" onClick={()=>void copyPitch()} disabled={pitchCopying||busy}>{pitchCopying?<LoaderCircle size={13} className="spin"/>:<Copy size={13}/>} {pitchCopied?'Pitch copied':'Copy Pitch Email / DM'}</button></article>}
+      <div className="editor-group"><div className="editor-group-head"><h2>05 — SAY HELLO</h2><span>MAKE IT EASY TO REACH YOU</span></div>{field('Contact email','email',deck.email)}{field('WhatsApp (optional)','whatsapp',deck.whatsapp)}</div></>:<div className="editor-group"><div className="editor-group-head"><h2>YOUR LINK IS READY</h2><span>SHARE IT WITH A BRAND</span></div><p style={{fontSize:10,color:'#827d75',lineHeight:1.7}}>Publish your deck to get a permanent link. Your page stays yours, and you&apos;ll see when brands stop by.</p><button className="button button-dark" style={{width:'100%',marginTop:10}} onClick={publishDeck}>{savedSlug?'Update live deck':'Publish deck'} <ArrowRight size={13}/></button></div>}</aside>
+      <section className="studio-preview"><div className="preview-toolbar"><span>LIVE PREVIEW <i style={{display:'inline-block',width:5,height:5,borderRadius:'50%',background:'#62a37a',marginLeft:7,verticalAlign:'middle'}}/></span><div className="preview-controls"><button className={previewMode==='desktop'?'active':''} onClick={()=>setPreviewMode('desktop')}><Monitor size={12}/> Desktop</button><button className={previewMode==='mobile'?'active':''} onClick={()=>setPreviewMode('mobile')}><Smartphone size={12}/> Mobile</button></div></div>{activeTab==='edit'?<div className={`deck-preview ${deck.theme} font-${deck.typography||'vogue'} ${deck.boldHeadings?'bold-headings':''}`} style={previewStyle}><div className="deck-preview-head"><span>{deck.name.toUpperCase()}</span><span>MEDIA KIT · 2026</span></div><div className={`deck-preview-hero ${deck.photoFrame==='banner'?'frame-banner':''} size-${deck.photoSize||'standard'}`}>{deck.photoFrame==='banner'&&<div className={`preview-banner photo-fit-${deck.photoFit||'face'}`}><Image src="/images/creator-editorial.png" alt="Creator portrait banner preview" fill sizes="500px"/></div>}<div><span className="preview-kicker">{deck.niche.toUpperCase()}</span><h2>{deck.name}</h2><p>{deck.bio}</p></div><div className={`preview-portrait frame-${deck.photoFrame||'rounded'} photo-size-${deck.photoSize||'standard'} photo-fit-${deck.photoFit||'face'}`}><Image src="/images/creator-editorial.png" alt="Creator portrait preview" fill sizes="230px"/></div></div><div className="deck-preview-stats"><div><span>COMMUNITY</span><strong>{deck.followers}</strong></div><div><span>AVG. REACH</span><strong>{deck.views}</strong></div><div><span>ENGAGEMENT</span><strong>{deck.engagement}</strong></div><div><span>TOP AUDIENCE</span><strong style={{fontSize:13}}>{deck.location.split(' · ')[0]}</strong></div></div>{deck.pillars?.length?<div className="deck-pillar-list" aria-label="Signature content pillars">{deck.pillars.map((pillar,index)=><span key={`${pillar}-${index}`}>{pillar}</span>)}</div>:null}<div className="preview-brands"><span>IN GOOD COMPANY</span><div className="preview-brand-list"><b>glossier.</b><b>rhode</b><b>OLAPLEX</b></div></div><div className="preview-offer"><div><span>LET&apos;S MAKE SOMETHING</span><strong>{deck.packages.split('\n')[0]}</strong></div><b>{deck.packages.split('\\n')[0].match(/\\$[\\d,]+/)?.[0] ?? 'Let’s talk'}</b></div><a className="preview-contact" href={`mailto:${deck.email}`}>Partner with {deck.name.split(' ')[0]} <ArrowRight size={12} style={{display:'inline',marginLeft:8}}/></a></div>:<div className="share-view"><h2>One link. A much better introduction.</h2><p>Your live deck is ready to share. Every view is recorded here.</p><div className="share-link"><span>{shareUrl}</span><button onClick={copyLink}><Copy size={13}/>{copied?'Copied':'Copy link'}</button></div><button className="button button-dark" onClick={publishDeck}><ExternalLink size={13}/>{savedSlug?'Update your live deck':'Publish your deck'}</button><ExportEventKit url={savedSlug?shareUrl:''} onSavePdf={()=>void saveLuxuryPdf()}/><div className="view-feed"><h3><Eye size={13} style={{display:'inline',marginRight:7}}/> {savedSlug?'RECENT BRAND VIEWS':'SAMPLE BRAND VIEWS · DEMO'}</h3>{savedSlug?(savedViews.length?savedViews.map((view,index)=><div className="view-event" key={`${view.viewed_at}-${index}`}><span><Eye size={12} style={{display:'inline',marginRight:7}}/>{view.source==='mobile'?'Mobile':'Desktop'} visit</span><span>{new Date(view.viewed_at).toLocaleString()}</span></div>):<p style={{fontSize:10,color:'#827d75'}}>No views yet. Share your deck and the first visit will appear here.</p>):recentViews.map((view,index)=><div className="view-event" key={`${view.city}-${index}`}><span><Eye size={12} style={{display:'inline',marginRight:7}}/>{view.city} · {view.device}</span><span>{view.when}</span></div>)}</div><div className="view-feed"><h3><Send size={13} style={{display:'inline',marginRight:7}}/> BRAND INQUIRIES</h3>{savedInquiries.length?savedInquiries.map(inquiry=><article className="view-event" key={inquiry.id} style={{display:'block'}}><strong style={{fontSize:10}}>{inquiry.brand_name}</strong><a href={`mailto:${inquiry.email}`} style={{display:'block',fontSize:9,color:'#967439',marginTop:3}}>{inquiry.email}</a><p style={{fontSize:10,lineHeight:1.7,color:'#77736d',margin:'8px 0 3px'}}>{inquiry.message}</p><small style={{fontSize:8,color:'#99948c'}}>{new Date(inquiry.created_at).toLocaleString()}</small></article>):<p style={{fontSize:10,color:'#827d75'}}>Brand notes sent through your public deck will appear here.</p>}</div></div>}{status&&<div role="status" style={{maxWidth:830,margin:'12px auto',fontSize:10,color:status.includes('Could not')?'#a63c34':'#527c5d'}}>{status}</div>}</section></div>
+    {authOpen&&<div className="inquiry-overlay" onClick={event=>{if(event.target===event.currentTarget)closeAuth()}}><section className="auth-panel" style={{margin:0,position:'relative'}}><button aria-label="Close authentication dialog" onClick={closeAuth} style={{position:'absolute',right:15,top:15,border:0,background:'none',cursor:'pointer'}}>×</button><span className="eyebrow">A BETTER FIRST INTRODUCTION</span><h2>{authMode==='sign-up'?'Your next chapter starts here.':'Welcome back.'}</h2><p>{authMode==='sign-up'?'Create a free account to publish and track your deck.':'Sign in to edit your creator deck.'}</p><form onSubmit={handleAuthSubmit}><label htmlFor="auth-email">Email<input id="auth-email" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/></label><button type="submit" disabled={busy}>{busy?'Sending link…':'Send sign-in link'}</button></form>{authError&&<p className="auth-error" role="alert">{authError}</p>}{authMessage&&<p role="status">{authMessage}</p>}<button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='sign-up'?'sign-in':'sign-up');setAuthError('');setAuthMessage('')}}>{authMode==='sign-up'?'Already have an account? Sign in':'New to VibeDeck? Create a free account'}</button><button type="button" className="auth-switch" onClick={closeAuth}>Continue in demo mode</button></section></div>}</main>
+}
