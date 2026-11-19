@@ -7,7 +7,7 @@ import { ArrowRight, Check, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import ExportEventKit from '@/components/export-event-kit'
 
-type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string[] | string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'compact' | 'standard' | 'hero'; photoFit?: 'face' | 'center' | 'contain' }
+type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string[] | string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'mini' | 'compact' | 'medium' | 'standard' | 'large' | 'hero' | 'monumental' | 'full'; photoFit?: 'face' | 'center' | 'contain' }
 export default function PublicDeck({ deck, deckId, demo = false }: { deck: Deck; deckId?: string; demo?: boolean }) {
   const [modal, setModal] = useState(false)
   const [sent, setSent] = useState(false)

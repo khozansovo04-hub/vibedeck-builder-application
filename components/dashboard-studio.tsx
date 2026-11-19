@@ -8,7 +8,7 @@ import ExportEventKit from '@/components/export-event-kit'
 import { useAuth } from '@/components/auth-provider'
 import { createClient } from '@/lib/supabase/client'
 
-export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'compact' | 'standard' | 'hero'; photoFit?: 'face' | 'center' | 'contain' }
+export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'mini' | 'compact' | 'medium' | 'standard' | 'large' | 'hero' | 'monumental' | 'full'; photoFit?: 'face' | 'center' | 'contain' }
 const starterDeck: Deck = { name: 'Sofia Laurent', niche: 'Beauty · Lifestyle · Wellness', bio: 'I create thoughtful beauty and lifestyle stories for a community that values the little things. From everyday rituals to considered favorites, my work brings people closer to the brands they love.', followers: '248K', views: '86K', engagement: '6.8%', location: 'United States · 72%', packages: '1x Dedicated TikTok + usage rights — $450', email: 'hello@sofialaurent.com', whatsapp: '+1 (212) 555 0148', theme: 'cream', typography: 'vogue', boldHeadings: false, textColor: '#111111', autoContrast: true, pillars: [], photoFrame: 'rounded', photoSize: 'standard', photoFit: 'face' }
 const themes = [
   { id: 'cream', name: 'Editorial Cream' }, { id: 'noir', name: 'Obsidian Noir' }, { id: 'blush', name: 'Blush Atelier' },
@@ -46,9 +46,14 @@ const photoFrameOptions = [
   { id: 'wave' as const, name: 'Soft Wave', symbol: '≈' },
 ]
 const photoSizeOptions = [
+  { id: 'mini' as const, name: 'Mini Accent', desc: 'Petite profile detail' },
   { id: 'compact' as const, name: 'Compact', desc: 'Small subtle portrait' },
+  { id: 'medium' as const, name: 'Editorial Medium', desc: 'A little more presence' },
   { id: 'standard' as const, name: 'Standard', desc: 'Balanced editorial size' },
+  { id: 'large' as const, name: 'Large Portrait', desc: 'Prominent profile feature' },
   { id: 'hero' as const, name: 'Hero Statement', desc: 'Large bold showcase' },
+  { id: 'monumental' as const, name: 'Monumental', desc: 'Oversized visual anchor' },
+  { id: 'full' as const, name: 'Full Height', desc: 'Maximum portrait impact' },
 ]
 const photoFitOptions = [
   { id: 'face' as const, name: 'Top / Face', desc: 'Focus on face' },
