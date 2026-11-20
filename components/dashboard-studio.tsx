@@ -100,9 +100,6 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   const [authMessage, setAuthMessage] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [authMethod, setAuthMethod] = useState<'password' | 'otp'>('password')
-  const [otp, setOtp] = useState('')
-  const [otpSent, setOtpSent] = useState(false)
   const [fullScreenPreview, setFullScreenPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [polishing, setPolishing] = useState(false)
@@ -164,21 +161,7 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     setAuthMessage('')
 
     try {
-      if (authMethod === 'otp') {
-        if (!otpSent) {
-          const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: authMode === 'sign-up', ...(authMode === 'sign-up' ? { data: { display_name: deck.name } } : {}) } })
-          if (error) throw error
-          setOtpSent(true)
-          setAuthMessage('A 6-digit sign-in code is on its way. Check your inbox.')
-        } else {
-          const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: otp.trim(), type: 'email' })
-          if (error) throw error
-          setAuthOpen(false)
-          setOtpSent(false)
-          setOtp('')
-          setStatus('Signed in successfully.')
-        }
-      } else if (authMode === 'sign-up') {
+      if (authMode === 'sign-up') {
         const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authCallbackUrl(), data: { display_name: deck.name } } })
         if (error) throw error
         setAuthMessage('Check your email to confirm your account, then return here to sign in.')
@@ -194,9 +177,11 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
         ? 'Too many attempts. Please wait a moment and try again.'
         : /confirm|not confirmed/i.test(message)
           ? 'Please confirm your email using the message we sent you, then sign in.'
-          : authMethod === 'password' && authMode === 'sign-in' && /invalid|credentials|password|user not found|email/i.test(message)
-            ? 'Invalid email or password.'
-            : 'We could not complete sign-in. Please try again.')
+          : /weak password|password.*(short|at least)|at least.*password/i.test(message)
+            ? 'Choose a password with at least 12 characters.'
+            : authMode === 'sign-in' && /invalid|credentials|password|user not found|email/i.test(message)
+              ? 'Invalid email or password.'
+              : 'We could not complete sign-in. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -243,9 +228,6 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   }
   const openAuth = (mode: 'sign-in' | 'sign-up') => {
     setAuthMode(mode)
-    setAuthMethod('password')
-    setOtp('')
-    setOtpSent(false)
     setAuthError('')
     setAuthMessage('')
     setAuthOpen(true)
@@ -253,8 +235,6 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
 
   const closeAuth = () => {
     setAuthOpen(false)
-    setOtpSent(false)
-    setOtp('')
     setAuthError('')
     setAuthMessage('')
   }
@@ -409,5 +389,5 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     {generationStatus&&<div className="generation-toast" role="status" aria-live="polite">{generationStatus}</div>}
     <CreativeDirectorChat mode="drawer" deck={deck} onApply={applyAssistantDeck} open={assistantOpen} onToggle={()=>setAssistantOpen((current)=>!current)}/>
     {generateModalOpen&&<div className="inquiry-overlay generator-overlay" onClick={event=>{if(event.target===event.currentTarget&&!generatingDeck)setGenerateModalOpen(false)}}><section className="generator-panel" role="dialog" aria-modal="true" aria-labelledby="generator-title"><button type="button" className="generator-close" aria-label="Close deck generator" onClick={()=>setGenerateModalOpen(false)} disabled={generatingDeck}>×</button><span className="eyebrow">A DECK THAT SOUNDS LIKE YOU</span><h2 id="generator-title">Build your custom deck</h2><p>Share a few details. Your story, stats, packages, and palette will update together.</p><CreativeDirectorChat mode="embedded" deck={deck} onApply={applyAssistantDeck}/><form className="generator-form" onSubmit={generateFullDeck}><label htmlFor="generator-name">Name / Brand<input id="generator-name" value={generationForm.name} maxLength={100} required onChange={event=>setGenerationForm(current=>({...current,name:event.target.value}))} autoFocus/></label><label htmlFor="generator-niche">Niche<input id="generator-niche" value={generationForm.niche} maxLength={120} placeholder="Beauty, Food, Tech, Fitness" required onChange={event=>setGenerationForm(current=>({...current,niche:event.target.value}))}/></label><label htmlFor="generator-audience">Follower Count / Reach<input id="generator-audience" value={generationForm.audience} maxLength={80} placeholder="125K followers · 40K reach" required onChange={event=>setGenerationForm(current=>({...current,audience:event.target.value}))}/><small>Enter both metrics separated by a dot, comma, or pipe when available.</small></label><label htmlFor="generator-tone">Tone<select id="generator-tone" value={generationForm.tone} onChange={event=>setGenerationForm(current=>({...current,tone:event.target.value}))}><option>Editorial Luxury</option><option>Bold &amp; Modern</option><option>Warm &amp; Friendly</option></select></label>{generationError&&<p className="generator-error" role="alert">{generationError}</p>}<div className="generator-actions"><button type="button" className="button button-outline" onClick={()=>setGenerateModalOpen(false)} disabled={generatingDeck}>Cancel</button><button type="submit" className="button button-dark" disabled={generatingDeck}>{generatingDeck?<LoaderCircle size={14} className="spin"/>:<Sparkles size={14}/>} {generatingDeck?'Building your deck…':'Generate my deck'}</button></div></form></section></div>}
-    {authOpen&&<div className="inquiry-overlay auth-overlay" onClick={event=>{if(event.target===event.currentTarget)closeAuth()}}><section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" style={{margin:0,position:'relative'}}><button type="button" aria-label="Close authentication dialog" onClick={closeAuth} className="auth-close">×</button><span className="eyebrow">A BETTER FIRST INTRODUCTION</span><h2 id="auth-title">{authMode==='sign-up'?'Your next chapter starts here.':'Welcome back.'}</h2><p>{authMode==='sign-up'?'Create a free account to publish and track your deck.':'Sign in to edit your creator deck.'}</p><div className="auth-method-switch" role="tablist" aria-label="Choose sign-in method"><button type="button" role="tab" aria-selected={authMethod==='password'} className={authMethod==='password'?'active':''} onClick={()=>{setAuthMethod('password');setOtpSent(false);setAuthError('');setAuthMessage('')}}>Email + password</button><button type="button" role="tab" aria-selected={authMethod==='otp'} className={authMethod==='otp'?'active':''} onClick={()=>{setAuthMethod('otp');setOtpSent(false);setOtp('');setAuthError('');setAuthMessage('')}}>6-digit email code</button></div><form onSubmit={handleAuthSubmit}><label htmlFor="auth-email">Email<input id="auth-email" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/></label>{authMethod==='password'?<label htmlFor="auth-password">Password<input id="auth-password" type="password" value={password} onChange={event=>setPassword(event.target.value)} required minLength={8} autoComplete={authMode==='sign-up'?'new-password':'current-password'}/></label>:otpSent&&<label htmlFor="auth-otp">6-digit email code<input id="auth-otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={event=>setOtp(event.target.value.replace(/\\D/g,'').slice(0,6))} required aria-describedby="auth-otp-help"/><small id="auth-otp-help">Enter the code sent to your email. You can use it on any device.</small></label>}<button type="submit" disabled={busy}>{busy?'Please wait…':authMethod==='otp'?(otpSent?'Verify code':'Send 6-digit code'):authMode==='sign-up'?'Create account':'Sign in'}</button></form>{authError&&<p className="auth-error" role="alert">{authError}</p>}{authMessage&&<p className="auth-message" role="status" aria-live="polite">{authMessage}</p>}{authMethod==='otp'&&otpSent&&<button type="button" className="auth-switch" onClick={()=>{setOtpSent(false);setOtp('');setAuthError('');setAuthMessage('')}}>Use a different email</button>}<button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='sign-up'?'sign-in':'sign-up');setOtpSent(false);setOtp('');setAuthError('');setAuthMessage('')}}>{authMode==='sign-up'?'Already have an account? Sign in':'New to VibeDeck? Create a free account'}</button><button type="button" className="auth-switch" onClick={closeAuth}>Continue in demo mode</button></section></div>}</main>
+    {authOpen&&<div className="inquiry-overlay auth-overlay" onClick={event=>{if(event.target===event.currentTarget)closeAuth()}}><section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" style={{margin:0,position:'relative'}}><button type="button" aria-label="Close authentication dialog" onClick={closeAuth} className="auth-close">×</button><span className="eyebrow">A BETTER FIRST INTRODUCTION</span><h2 id="auth-title">{authMode==='sign-up'?'Your next chapter starts here.':'Welcome back.'}</h2><p>{authMode==='sign-up'?'Create a free account to publish and track your deck.':'Sign in to edit your creator deck.'}</p><form onSubmit={handleAuthSubmit}><label htmlFor="auth-email">Email<input id="auth-email" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/></label><label htmlFor="auth-password">Password<input id="auth-password" type="password" value={password} onChange={event=>setPassword(event.target.value)} required minLength={authMode==='sign-up'?12:1} autoComplete={authMode==='sign-up'?'new-password':'current-password'} aria-describedby={authMode==='sign-up'?'auth-password-help':undefined}/>{authMode==='sign-up'&&<small id="auth-password-help">At least 12 characters</small>}</label><button type="submit" disabled={busy}>{busy?'Please wait…':authMode==='sign-up'?'Create account':'Sign in'}</button></form>{authError&&<p className="auth-error" role="alert">{authError}</p>}{authMessage&&<p className="auth-message" role="status" aria-live="polite">{authMessage}</p>}<button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='sign-up'?'sign-in':'sign-up');setAuthError('');setAuthMessage('')}}>{authMode==='sign-up'?'Already have an account? Sign in':'New to VibeDeck? Create a free account'}</button><button type="button" className="auth-switch" onClick={closeAuth}>Continue in demo mode</button></section></div>}</main>
 }
