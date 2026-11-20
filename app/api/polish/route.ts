@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requireProAccess } from '@/lib/pro-access'
 
 const fallbackBio = (name: string, niche: string, bio: string) => {
   const creator = name || 'This creator'
@@ -7,6 +8,9 @@ const fallbackBio = (name: string, niche: string, bio: string) => {
 }
 
 export async function POST(request: Request) {
+  const accessError = await requireProAccess()
+  if (accessError) return accessError
+
   const body = await request.json().catch(() => null)
   const bio = typeof body?.bio === 'string' ? body.bio.trim().slice(0, 1200) : ''
   const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 100) : ''

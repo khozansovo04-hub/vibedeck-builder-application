@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { groq } from '@ai-sdk/groq'
 import { generateText } from 'ai'
+import { requireProAccess } from '@/lib/pro-access'
 
 type CreatorDetails = {
   name: string
@@ -87,6 +88,9 @@ function normalizeDetails(body: unknown): CreatorDetails {
 }
 
 export async function POST(request: Request) {
+  const accessError = await requireProAccess()
+  if (accessError) return accessError
+
   const details = normalizeDetails(await request.json().catch(() => null))
   const fallback = createFallback(details)
   if (!process.env.GROQ_API_KEY) return NextResponse.json(fallback)

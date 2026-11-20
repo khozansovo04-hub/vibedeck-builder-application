@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { gateway } from '@ai-sdk/gateway'
 import { groq } from '@ai-sdk/groq'
 import { generateText } from 'ai'
+import { requireProAccess } from '@/lib/pro-access'
 
 const themes = ['cream', 'noir', 'blush', 'emerald', 'sapphire', 'sage', 'espresso', 'burgundy', 'pearl', 'lavender', 'terracotta', 'titanium'] as const
 const typeStyles = ['vogue', 'power', 'whisper', 'parisian', 'atelier', 'caps', 'mono', 'didone', 'runway', 'humanist'] as const
@@ -200,6 +201,9 @@ function validateModelDeck(value: unknown, current: DeckState): DeckState | null
 }
 
 export async function POST(request: Request) {
+  const accessError = await requireProAccess()
+  if (accessError) return accessError
+
   const body = await request.json().catch(() => null) as { prompt?: unknown; deck?: unknown } | null
   const prompt = typeof body?.prompt === 'string' ? body.prompt.trim().slice(0, 1600) : ''
   if (!prompt) return NextResponse.json({ error: 'Tell me what you would like to change in your deck.' }, { status: 400 })

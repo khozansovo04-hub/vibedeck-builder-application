@@ -6,7 +6,7 @@ import { Copy, LoaderCircle, Sparkles, X } from 'lucide-react'
 
 type Pitch = { subject: string; email: string; dm: string }
 
-export default function BrandPitchWriter({ deck, deckUrl }: { deck: Deck; deckUrl: string }) {
+export default function BrandPitchWriter({ deck, deckUrl, isPro, onLocked }: { deck: Deck; deckUrl: string; isPro: boolean; onLocked: () => void }) {
   const [open, setOpen] = useState(false)
   const [brand, setBrand] = useState('')
   const [pitch, setPitch] = useState<Pitch | null>(null)
@@ -41,7 +41,7 @@ export default function BrandPitchWriter({ deck, deckUrl }: { deck: Deck; deckUr
   }
 
   return <>
-    <button type="button" className="brand-pitch-launch" onClick={() => setOpen(true)}><Sparkles size={14}/> Write Brand Pitch</button>
+    <button type="button" className="brand-pitch-launch" onClick={() => isPro ? setOpen(true) : onLocked()}><Sparkles size={14}/> Write Brand Pitch</button>
     {open && <div className="inquiry-overlay pitch-modal-overlay" onClick={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false) }}>
       <section className="brand-pitch-modal" role="dialog" aria-modal="true" aria-labelledby="brand-pitch-title" onKeyDown={(event) => { if (event.key === 'Escape' && !busy) setOpen(false) }}>
         <button type="button" className="brand-pitch-close" aria-label="Close brand pitch writer" onClick={() => setOpen(false)} disabled={busy}><X size={16}/></button>
