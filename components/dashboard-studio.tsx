@@ -12,6 +12,7 @@ import CurrencySwitcher from '@/components/currency-switcher'
 import { formatDeckPrice, type DeckCurrency } from '@/lib/currency'
 import { useAuth } from '@/components/auth-provider'
 import { createClient } from '@/lib/supabase/client'
+import useSWR from 'swr'
 
 export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; currency?: DeckCurrency; brands?: string[]; featuredContent?: FeaturedContentItem[]; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'mini' | 'compact' | 'medium' | 'standard' | 'large' | 'hero' | 'monumental' | 'full'; photoFit?: 'face' | 'center' | 'contain'; photoUrl?: string }
 const starterDeck: Deck = { name: 'Sofia Laurent', niche: 'Beauty · Lifestyle · Wellness', bio: 'I create thoughtful beauty and lifestyle stories for a community that values the little things. From everyday rituals to considered favorites, my work brings people closer to the brands they love.', followers: '248K', views: '86K', engagement: '6.8%', location: 'United States · 72%', packages: '1x Dedicated TikTok + usage rights — $450', email: 'hello@sofialaurent.com', whatsapp: '+1 (212) 555 0148', theme: 'cream', typography: 'vogue', boldHeadings: false, textColor: '#111111', autoContrast: true, pillars: [], currency: 'USD', brands: [], featuredContent: [], photoFrame: 'rounded', photoSize: 'standard', photoFit: 'face' }
@@ -67,9 +68,16 @@ const photoFitOptions = [
 ]
 const recentViews = [{ city: 'New York, US', when: '1m 42s ago', device: 'Desktop' }, { city: 'London, UK', when: '18m ago', device: 'Mobile' }, { city: 'Los Angeles, US', when: '2h ago', device: 'Desktop' }]
 
-type DashboardProps = { initialUser?: { id: string; email?: string }; initialDeck?: Partial<Deck>; initialSlug?: string; initialViews?: { source: string | null; viewed_at: string }[]; initialViewCount?: number; initialInquiries?: { id: string; brand_name: string; email: string; message: string; package_name?: string | null; campaign_timeline?: string | null; created_at: string }[] }
+type BillingPlan = 'pro' | 'agency'
+type DashboardProps = { initialUser?: { id: string; email?: string }; initialDeck?: Partial<Deck>; initialSlug?: string; initialViews?: { source: string | null; viewed_at: string }[]; initialViewCount?: number; initialInquiries?: { id: string; brand_name: string; email: string; message: string; package_name?: string | null; campaign_timeline?: string | null; created_at: string }[]; initialPlan?: BillingPlan | null; purchasePlan?: BillingPlan; purchaseComplete?: boolean }
 
-export default function DashboardStudio({ initialUser, initialDeck, initialSlug, initialViews = [], initialViewCount = 0, initialInquiries = [] }: DashboardProps) {
+async function fetchEntitlement(url: string) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Could not load subscription status.')
+  return response.json() as Promise<{ plan: BillingPlan | null; status: string | null }>
+}
+
+export default function DashboardStudio({ initialUser, initialDeck, initialSlug, initialViews = [], initialViewCount = 0, initialInquiries = [], initialPlan = null, purchasePlan, purchaseComplete = false }: DashboardProps) {
   const [deck, setDeck] = useState<Deck>({ ...starterDeck, ...initialDeck } as Deck)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [photoMessage, setPhotoMessage] = useState('')
@@ -77,6 +85,11 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   const [activeTab, setActiveTab] = useState<'edit' | 'share'>('edit')
   const { user: authUser, initialized: authInitialized } = useAuth()
   const user = authInitialized ? authUser : initialUser ?? null
+  const { data: entitlement } = useSWR(user ? '/api/billing/entitlement' : null, fetchEntitlement, {
+    refreshInterval: (current) => purchaseComplete && !current?.plan ? 2500 : 0,
+    revalidateOnFocus: true,
+  })
+  const activePlan = entitlement?.plan ?? initialPlan
   const [savedViews, setSavedViews] = useState(initialViews)
   const [savedViewCount, setSavedViewCount] = useState(initialViewCount)
   const [savedInquiries, setSavedInquiries] = useState(initialInquiries)
@@ -100,6 +113,8 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   const [pitchCopied, setPitchCopied] = useState(false)
   const [savedSlug, setSavedSlug] = useState(initialSlug ?? '')
   const [status, setStatus] = useState('')
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [checkoutError, setCheckoutError] = useState('')
   const [copied, setCopied] = useState(false)
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
   const supabase = createClient()
@@ -132,11 +147,13 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   }, [user?.id, initialUser?.id, authOpen, loadSavedDeck])
 
   const requestSignInLink = async () => {
+    const callbackUrl = new URL(process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`)
+    if (purchasePlan) callbackUrl.searchParams.set('next', `/dashboard?purchase=${purchasePlan}`)
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: {
         shouldCreateUser: authMode === 'sign-up',
-        emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`,
+        emailRedirectTo: callbackUrl.toString(),
         ...(authMode === 'sign-up' ? { data: { display_name: deck.name } } : {}),
       },
     })
@@ -215,6 +232,32 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     setAuthOpen(false)
     setAuthError('')
     setAuthMessage('')
+  }
+
+  useEffect(() => {
+    if (purchasePlan && authInitialized && !user) openAuth('sign-in')
+  }, [purchasePlan, authInitialized, user?.id])
+
+  const beginPurchase = async (plan: BillingPlan) => {
+    setCheckoutBusy(true)
+    setCheckoutError('')
+    try {
+      const response = await fetch('/api/payments/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan }),
+      })
+      const result = await response.json().catch(() => null) as { checkoutUrl?: string; requiresAuth?: boolean; error?: string } | null
+      if (response.status === 401 && result?.requiresAuth) {
+        window.location.assign(`/dashboard?purchase=${plan}`)
+        return
+      }
+      if (!response.ok || !result?.checkoutUrl) throw new Error(result?.error || 'Checkout could not be started. Please try again.')
+      window.location.assign(result.checkoutUrl)
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : 'Checkout could not be started. Please try again.')
+      setCheckoutBusy(false)
+    }
   }
   const polishBio = async () => {
     setPolishing(true); setPolishError('')
@@ -325,7 +368,7 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   const field = (label: string, key: keyof Deck, value: string, multiline = false) => <div className="editor-field" key={key}><label htmlFor={`field-${key}`}>{label}</label>{multiline ? <textarea id={`field-${key}`} value={value} onChange={(event) => update(key, event.target.value)} /> : <input id={`field-${key}`} value={value} onChange={(event) => update(key, event.target.value)} />}</div>
   const previewStyle: React.CSSProperties & { '--deck-ink'?: string } = { ...(previewMode === 'mobile' ? { maxWidth: 390, margin: '0 auto', borderRadius: 18, overflow: 'hidden' } : {}), ...(deck.autoContrast === false ? { '--deck-ink': deck.textColor || '#111111' } : {}) }
 
-  return <main className="dashboard"><header className="studio-topbar"><Link href="/" className="wordmark"><span className="brand-symbol">v.</span> vibedeck</Link><div className="studio-top-actions"><span>{user ? `Signed in as ${user.email}` : 'INSTANT PREVIEW · DEMO MODE'}</span>{user ? <button className="button button-outline" onClick={signOut}><LogOut size={13}/> Sign out</button> : <button className="button button-outline" onClick={() => openAuth('sign-in')}>Log in / Sign up</button>}<button className="button button-dark" onClick={publishDeck} disabled={busy}>{busy ? <LoaderCircle size={13} className="spin"/> : null} {savedSlug ? 'Update deck' : 'Publish deck'} <ArrowRight size={13}/></button></div></header>
+  return <main className="dashboard"><header className="studio-topbar"><Link href="/" className="wordmark"><span className="brand-symbol">v.</span> vibedeck</Link><div className="studio-top-actions"><span>{user ? `Signed in as ${user.email}` : 'INSTANT PREVIEW · DEMO MODE'}</span>{activePlan && <span className="plan-badge" role="status">{activePlan === 'agency' ? 'AGENCY' : 'CREATOR PRO'} ACTIVE</span>}{purchaseComplete && !activePlan && <span className="plan-pending" role="status">Confirming your payment…</span>}{purchasePlan && user && !activePlan && <button className="button button-dark" onClick={() => void beginPurchase(purchasePlan)} disabled={checkoutBusy}>{checkoutBusy ? 'Preparing checkout…' : `Continue to ${purchasePlan === 'agency' ? 'Agency' : 'Creator Pro'}`}</button>}{user ? <button className="button button-outline" onClick={signOut}><LogOut size={13}/> Sign out</button> : <button className="button button-outline" onClick={() => openAuth('sign-in')}>Log in / Sign up</button>}<button className="button button-dark" onClick={publishDeck} disabled={busy}>{busy ? <LoaderCircle size={13} className="spin"/> : null} {savedSlug ? 'Update deck' : 'Publish deck'} <ArrowRight size={13}/></button></div></header>{checkoutError && <p className="billing-error" role="alert">{checkoutError}</p>}
     <div className="studio-layout"><aside className="editor-panel"><div className="studio-heading"><div><h1>Your deck, your way.</h1><p>Make your first impression a little more you.</p></div><button className="button button-outline" style={{padding:'8px 10px',fontSize:8}} onClick={()=>{setActiveTab(activeTab==='edit'?'share':'edit')}}>{activeTab==='edit'?'Share & track':'Edit deck'}</button></div>
       <button className="full-deck-button" onClick={()=>{setGenerationError('');setGenerateModalOpen(true)}} disabled={generatingDeck || busy} aria-busy={generatingDeck} aria-label="✨ Generate Full Deck with AI">{generatingDeck?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16} aria-hidden="true"/>}{generatingDeck?'Building your full deck…':'Generate Full Deck with AI'}</button>{generationStatus&&<p className="generation-status" role="status" aria-live="polite">{generationStatus}</p>}
       <div className="editor-group"><div className="editor-group-head"><h2>01 — THE LOOK</h2><span>COLOR, TYPE & INK</span></div><div className="theme-picker" aria-label="Choose a deck color canvas">{themes.map(({id,name})=><button type="button" key={id} className={`theme-choice ${deck.theme===id?'active':''}`} aria-pressed={deck.theme===id} onClick={()=>update('theme',id)}><span className={`theme-swatch ${id}`} aria-hidden="true"/>{name}</button>)}</div><div className="look-control-block"><div className="look-control-title"><span>Typography &amp; Writing Style</span><small>10 SIGNATURE FONTS</small></div><div className="typography-picker" role="group" aria-label="Typography and writing style">{typographyStyles.map(({id,name})=><button key={id} type="button" className={`typography-choice ${deck.typography===id?'active':''}`} aria-pressed={deck.typography===id} onClick={()=>update('typography',id)}>{name}</button>)}</div><label className="bold-toggle"><input type="checkbox" checked={Boolean(deck.boldHeadings)} onChange={event=>setDeck(current=>({...current,boldHeadings:event.target.checked}))}/><span>Bold Headings</span><small>Mix bold weight with any font style</small></label></div><div className="look-control-block photo-studio"><div className="look-control-title"><span>Photo Frame &amp; Size</span><small>PORTRAIT STYLING</small></div><div className={`photo-upload-box ${photoDragging?'dragging':''}`} onDragOver={(event)=>{event.preventDefault();setPhotoDragging(true)}} onDragLeave={()=>setPhotoDragging(false)} onDrop={(event)=>{event.preventDefault();setPhotoDragging(false);void setPhotoFromFile(event.dataTransfer.files[0])}}><input ref={photoInputRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload a JPG, PNG, or WebP photo" onChange={(event)=>void setPhotoFromFile(event.target.files?.[0])}/><ImagePlus size={19} aria-hidden="true"/><strong>Upload Your Photo</strong><span>Drag and drop or <button type="button" onClick={()=>photoInputRef.current?.click()}>browse files</button></span><small>JPG, PNG or WebP · up to 12 MB</small><div className="photo-url-field"><label htmlFor="photo-url">Or paste image URL</label><input id="photo-url" type="url" placeholder="https://…" value={deck.photoUrl?.startsWith('data:')?'':deck.photoUrl??''} onChange={(event)=>setPhotoFromUrl(event.target.value)}/></div><button className="photo-reset" type="button" onClick={()=>{setDeck(current=>({...current,photoUrl:undefined}));setPhotoMessage('Showing the sample photo again.')}}>Reset to Sample Photo</button>{photoMessage&&<span className="photo-message" role="status">{photoMessage}</span>}</div><span className="photo-control-label">Frame shape</span><div className="photo-frame-options" role="group" aria-label="Photo frame shape">{photoFrameOptions.map(({id,name})=><button key={id} type="button" className={`photo-frame-option ${deck.photoFrame===id?'active':''}`} aria-pressed={deck.photoFrame===id} onClick={()=>setDeck(current=>({...current,photoFrame:id}))}><span className={`photo-frame-icon frame-icon-${id}`} aria-hidden="true"><i/></span><span>{name}</span></button>)}</div><span className="photo-control-label">Photo size</span><div className="photo-size-options" role="group" aria-label="Photo size">{photoSizeOptions.map(({id,name,desc})=><button key={id} type="button" className={`photo-size-option ${deck.photoSize===id?'active':''}`} aria-pressed={deck.photoSize===id} onClick={()=>setDeck(current=>({...current,photoSize:id}))}><strong>{name}</strong><small>{desc}</small></button>)}</div><span className="photo-control-label">Focus position</span><div className="photo-fit-options" role="group" aria-label="Focus position">{photoFitOptions.map(({id,name,desc})=><button key={id} type="button" className={`photo-fit-option ${deck.photoFit===id?'active':''}`} aria-pressed={deck.photoFit===id} title={desc} onClick={()=>setDeck(current=>({...current,photoFit:id}))}>{name}</button>)}</div></div><div className="look-control-block"><div className="look-control-title"><span>Text Color</span><label className="auto-contrast-toggle"><input type="checkbox" checked={deck.autoContrast!==false} onChange={event=>setDeck(current=>({...current,autoContrast:event.target.checked}))}/> Auto Contrast</label></div><div className="ink-presets" role="group" aria-label="Text color presets">{inkPresets.map(({label,value})=><button key={value} type="button" className={`ink-preset ${deck.textColor===value&&deck.autoContrast===false?'active':''}`} style={{backgroundColor:value}} aria-label={label} aria-pressed={deck.textColor===value&&deck.autoContrast===false} onClick={()=>{setDeck(current=>({...current,textColor:value,autoContrast:false}))}}/>)}</div><label className="custom-ink-picker">Custom ink<input type="color" value={deck.textColor||'#111111'} onChange={event=>{setDeck(current=>({...current,textColor:event.target.value,autoContrast:false}))}}/></label></div></div>
