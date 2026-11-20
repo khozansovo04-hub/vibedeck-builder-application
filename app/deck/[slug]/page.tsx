@@ -11,5 +11,5 @@ export default async function DeckPage({ params }: { params: Promise<{ slug: str
   const { data } = await supabase.from('vibedeck_decks').select('id, content').eq('slug', slug).eq('published', true).maybeSingle()
   if (!data || !data.content) notFound()
   const content = data.content as Record<string, unknown>
-  return <PublicDeck deck={{ ...demoDeck, ...content, packages: Array.isArray(content.packages) ? content.packages as string[] : String(content.packages ?? demoDeck.packages[0]) } as typeof demoDeck} deckId={data.id} />
+  return <PublicDeck deck={{ ...demoDeck, ...content, packages: Array.isArray(content.packages) ? content.packages as string[] : String(content.packages ?? demoDeck.packages[0]), brands: Array.isArray(content.brands) ? content.brands.filter((brand): brand is string => typeof brand === 'string') : [], featuredContent: Array.isArray(content.featuredContent) ? content.featuredContent.filter((item): item is { title: string; platform: string; views: string; coverUrl: string; url: string } => Boolean(item && typeof item === 'object')) : [] } as typeof demoDeck} deckId={data.id} />
 }

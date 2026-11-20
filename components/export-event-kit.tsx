@@ -35,7 +35,7 @@ export default function ExportEventKit({ url, onSavePdf, title = 'Export & Event
 
   return <section className="export-kit" aria-labelledby="export-kit-title">
     <div className="export-kit-copy"><span className="eyebrow">TAKE YOUR INTRODUCTION ANYWHERE</span><h3 id="export-kit-title">{title}</h3><p>A polished, print-ready version and a crisp QR for your next event.</p></div>
-    <div className="export-kit-actions"><button type="button" className="export-kit-button export-kit-secondary" onClick={() => void downloadQr()} disabled={generating || !url}>{generating ? 'Creating QR…' : <><Download size={14}/> Download QR PNG</>}</button><button type="button" className="export-kit-button export-kit-primary" onClick={onSavePdf ?? (() => window.print())}><Printer size={14}/> Save Luxury PDF</button></div>
+    <div className="export-kit-actions"><button type="button" className="export-kit-button export-kit-secondary" onClick={() => void downloadQr()} disabled={generating || !url}>{generating ? 'Creating QR…' : <><Download size={14}/> Download QR PNG</>}</button><button type="button" className="export-kit-button export-kit-primary" onClick={onSavePdf ?? (() => window.print())}><Printer size={14}/> Export Luxury PDF</button></div>
     {!url && <p className="export-kit-hint">Publish your deck to enable its live QR code.</p>}
     {qrData && <div className="export-qr-preview"><img src={qrData} alt="QR code for this creator media kit"/><span>Scan to open this live deck</span></div>}
     {qrError && <p className="export-kit-error" role="alert">{qrError}</p>}
