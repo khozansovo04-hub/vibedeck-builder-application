@@ -22,6 +22,16 @@ export async function dbQuery<Row extends QueryResultRow = QueryResultRow>(text:
   return getPool().query<Row>(text, values)
 }
 
+export async function ensureVibedeckUsersTable() {
+  await dbQuery(`CREATE TABLE IF NOT EXISTS public.vibedeck_users (
+    id uuid primary key default gen_random_uuid(),
+    email text unique not null,
+    password_hash text not null,
+    plan text default 'free',
+    created_at timestamptz default now()
+  )`)
+}
+
 export async function withTransaction<T>(run: (client: PoolClient) => Promise<T>) {
   const client = await getPool().connect()
   try {

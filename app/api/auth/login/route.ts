@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
-import { dbQuery } from '@/lib/db'
+import { dbQuery, ensureVibedeckUsersTable } from '@/lib/db'
 import { clearAuthAttempts, isAuthRateLimited, recordAuthAttempt } from '@/lib/auth/rate-limit'
 import { isSameOriginRequest, issueSession, setSessionCookie, type SessionUser } from '@/lib/auth/session'
 
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Too many attempts. Please try again in 15 minutes.' }, { status: 429 })
     }
 
+    await ensureVibedeckUsersTable()
     const result = await dbQuery<LoginRow>(
       'select id, email, password_hash, plan from public.vibedeck_users where email = $1 limit 1',
       [email],
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json({ user: { id: user.id, email: user.email, plan: user.plan } }, { headers: { 'Cache-Control': 'no-store' } })
     setSessionCookie(response, await issueSession(user.id))
     return response
-  } catch {
-    return NextResponse.json({ error: 'We could not sign you in right now. Please try again.' }, { status: 503 })
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 503 })
   }
 }

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
-import { dbQuery } from '@/lib/db'
+import { dbQuery, ensureVibedeckUsersTable } from '@/lib/db'
 import { isAuthRateLimited, recordAuthAttempt } from '@/lib/auth/rate-limit'
 import { isSameOriginRequest, issueSession, setSessionCookie, type SessionUser } from '@/lib/auth/session'
 
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Too many attempts. Please try again in 15 minutes.' }, { status: 429 })
     }
 
+    await ensureVibedeckUsersTable()
     const passwordHash = await bcrypt.hash(password, 12)
     const result = await dbQuery<SessionUser>(
       `insert into public.vibedeck_users (email, password_hash)
@@ -42,10 +43,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json({ user }, { status: 201, headers: { 'Cache-Control': 'no-store' } })
     setSessionCookie(response, await issueSession(user.id))
     return response
-  } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
-      return NextResponse.json({ error: 'An account may already exist for that email. Try signing in.' }, { status: 409 })
-    }
-    return NextResponse.json({ error: 'We could not create your account right now. Please try again.' }, { status: 503 })
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 503 })
   }
 }

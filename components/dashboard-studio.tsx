@@ -184,8 +184,8 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
       setConfirmPassword('')
       setAuthOpen(false)
       setStatus(authMode === 'sign-up' ? 'Your account is ready. You are signed in.' : 'Signed in successfully.')
-    } catch {
-      setAuthError('We could not complete sign-in. Please try again.')
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'The request could not be completed.')
     } finally {
       setBusy(false)
     }
