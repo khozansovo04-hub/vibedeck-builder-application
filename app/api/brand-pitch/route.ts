@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { gateway } from '@ai-sdk/gateway'
 import { generateText } from 'ai'
-import { createClient } from '@/lib/supabase/server'
 import { requireProAccess } from '@/lib/pro-access'
 
 function text(value: unknown, limit: number) {
@@ -11,10 +10,6 @@ function text(value: unknown, limit: number) {
 export async function POST(request: Request) {
   const accessError = await requireProAccess()
   if (accessError) return accessError
-
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Sign in to generate a brand pitch.' }, { status: 401 })
 
   const body = await request.json().catch(() => null) as Record<string, unknown> | null
   const source = body?.deck && typeof body.deck === 'object' ? body.deck as Record<string, unknown> : {}

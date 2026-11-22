@@ -1,86 +1,74 @@
 'use client'
 
-import { createClient } from '@/lib/supabase/client'
-import type { User } from '@supabase/supabase-js'
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import useSWR from 'swr'
+
+type AuthUser = { id: string; email: string; plan: string }
+type SessionResponse = { user: AuthUser | null }
+type AuthContextValue = {
+  user: AuthUser | null
+  initialized: boolean
+  refresh: () => Promise<void>
+  broadcastChange: () => void
+}
 
 const AUTH_CHANNEL = 'vibedeck-auth-sync'
-const AUTH_STORAGE_KEY = 'vibedeck-auth-sync'
 const AUTH_SYNC_MESSAGE = 'AUTH_SESSION_CHANGED'
+const AUTH_ENDPOINT = '/api/auth/me'
 
-type AuthContextValue = {
-  user: User | null
-  initialized: boolean
+async function fetchSession(url: string): Promise<SessionResponse> {
+  const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' })
+  if (response.status === 401) return { user: null }
+  if (!response.ok) throw new Error('Could not load the current session.')
+  return response.json() as Promise<SessionResponse>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-  const supabase = useMemo(() => createClient(), [])
-  const [user, setUser] = useState<User | null>(null)
-  const [initialized, setInitialized] = useState(false)
+  const { data, isLoading, mutate } = useSWR<SessionResponse>(AUTH_ENDPOINT, fetchSession, {
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
+    shouldRetryOnError: false,
+  })
+  const channelRef = useRef<BroadcastChannel | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await fetchSession(AUTH_ENDPOINT)
+      await mutate(next, { revalidate: false })
+    } catch {
+    }
+  }, [mutate])
+
+  const broadcastChange = useCallback(() => {
+    channelRef.current?.postMessage({ type: AUTH_SYNC_MESSAGE })
+  }, [])
 
   useEffect(() => {
-    let active = true
-    let channel: BroadcastChannel | null = null
-
-    const syncSession = () => {
-      window.setTimeout(async () => {
-        if (!active) return
-
-        try {
-          const { data: { session } } = await supabase.auth.getSession()
-          if (!active) return
-          setUser(session?.user ?? null)
-          setInitialized(true)
-        } catch {
-          if (active) setInitialized(true)
-        }
-      }, 0)
-    }
-
-    const broadcastSessionChange = () => {
-      channel?.postMessage({ type: AUTH_SYNC_MESSAGE })
-      try {
-        window.localStorage.setItem(AUTH_STORAGE_KEY, `${Date.now()}-${Math.random()}`)
-      } catch {
-        // Storage can be unavailable in restricted browser contexts.
-      }
-    }
-
+    if (!('BroadcastChannel' in window)) return
     try {
-      if ('BroadcastChannel' in window) {
-        channel = new BroadcastChannel(AUTH_CHANNEL)
-        channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
-          if (event.data?.type === AUTH_SYNC_MESSAGE) syncSession()
-        }
+      const channel = new BroadcastChannel(AUTH_CHANNEL)
+      channelRef.current = channel
+      channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+        if (event.data?.type === AUTH_SYNC_MESSAGE) void refresh()
+      }
+      return () => {
+        channel.close()
+        channelRef.current = null
       }
     } catch {
-      channel = null
+      channelRef.current = null
     }
+  }, [refresh])
 
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === AUTH_STORAGE_KEY) syncSession()
-    }
-    window.addEventListener('storage', handleStorage)
+  const value = useMemo(() => ({
+    user: data?.user ?? null,
+    initialized: !isLoading,
+    refresh,
+    broadcastChange,
+  }), [data?.user, isLoading, refresh, broadcastChange])
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null)
-      setInitialized(true)
-      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
-        broadcastSessionChange()
-      }
-    })
-
-    return () => {
-      active = false
-      subscription.unsubscribe()
-      channel?.close()
-      window.removeEventListener('storage', handleStorage)
-    }
-  }, [supabase])
-
-  const value = useMemo(() => ({ user, initialized }), [user, initialized])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

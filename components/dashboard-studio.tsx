@@ -11,7 +11,6 @@ import DeckShowcaseEditor, { type FeaturedContentItem } from '@/components/deck-
 import CurrencySwitcher from '@/components/currency-switcher'
 import { formatDeckPrice, type DeckCurrency } from '@/lib/currency'
 import { useAuth } from '@/components/auth-provider'
-import { createClient } from '@/lib/supabase/client'
 import useSWR from 'swr'
 
 export type Deck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string; email: string; whatsapp: string; theme: string; typography?: string; boldHeadings?: boolean; textColor?: string; autoContrast?: boolean; pillars?: string[]; pitch?: string; currency?: DeckCurrency; brands?: string[]; featuredContent?: FeaturedContentItem[]; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoSize?: 'mini' | 'compact' | 'medium' | 'standard' | 'large' | 'hero' | 'monumental' | 'full'; photoFit?: 'face' | 'center' | 'contain'; photoUrl?: string; pages?: { id: string; title: string; content: string }[] }
@@ -83,7 +82,7 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   const [photoMessage, setPhotoMessage] = useState('')
   const [photoDragging, setPhotoDragging] = useState(false)
   const [activeTab, setActiveTab] = useState<'edit' | 'share'>('edit')
-  const { user: authUser, initialized: authInitialized } = useAuth()
+  const { user: authUser, initialized: authInitialized, refresh: refreshAuth, broadcastChange } = useAuth()
   const user = authInitialized ? authUser : initialUser ?? null
   const { data: entitlement } = useSWR(user ? '/api/billing/entitlement' : null, fetchEntitlement, {
     refreshInterval: (current) => purchaseComplete && !current?.plan ? 2500 : 0,
@@ -124,23 +123,28 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
   const [checkoutError, setCheckoutError] = useState('')
   const [copied, setCopied] = useState(false)
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
-  const supabase = createClient()
-
-  const loadSavedDeck = useCallback(async (userId: string) => {
-    const { data } = await supabase.from('vibedeck_decks').select('id, slug, content').eq('user_id', userId).order('updated_at', { ascending: false }).limit(1).maybeSingle()
-    if (!data) return
-    const content = data.content as Partial<Deck> & { packages?: string[] }
-    setDeck({ ...starterDeck, ...content, packages: Array.isArray(content.packages) ? content.packages.join('\n') : content.packages ?? starterDeck.packages })
-    setGeneratedPitch(typeof content.pitch === 'string' ? content.pitch : '')
-    setSavedSlug(data.slug)
-    const [views, inquiries] = await Promise.all([
-      supabase.from('vibedeck_views').select('source, viewed_at', { count: 'exact' }).eq('deck_id', data.id).order('viewed_at', { ascending: false }).limit(20),
-      supabase.from('vibedeck_inquiries').select('id, brand_name, email, message, package_name, campaign_timeline, created_at').eq('deck_id', data.id).order('created_at', { ascending: false }).limit(20),
-    ])
-    setSavedViews(views.data ?? [])
-    setSavedViewCount(views.count ?? 0)
-    setSavedInquiries(inquiries.data ?? [])
-  }, [supabase])
+  const loadSavedDeck = useCallback(async () => {
+    try {
+      const response = await fetch('/api/decks/me', { cache: 'no-store' })
+      if (!response.ok) return
+      const result = await response.json() as {
+        deck: { slug: string; content: Partial<Deck> & { packages?: string[] } } | null
+        views: { source: string | null; viewed_at: string }[]
+        viewCount: number
+        inquiries: { id: string; brand_name: string; email: string; message: string; package_name?: string | null; campaign_timeline?: string | null; created_at: string }[]
+      }
+      if (!result.deck) return
+      const content = result.deck.content
+      setDeck({ ...starterDeck, ...content, packages: Array.isArray(content.packages) ? content.packages.join('\n') : content.packages ?? starterDeck.packages })
+      setGeneratedPitch(typeof content.pitch === 'string' ? content.pitch : '')
+      setSavedSlug(result.deck.slug)
+      setSavedViews(result.views)
+      setSavedViewCount(result.viewCount)
+      setSavedInquiries(result.inquiries)
+    } catch {
+      setStatus('We could not load your saved deck. Please try again.')
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -150,19 +154,13 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
       setAuthMessage('')
       setStatus('Signed in successfully.')
     }
-    if (user.id !== initialUser?.id) void loadSavedDeck(user.id)
+    if (user.id !== initialUser?.id) void loadSavedDeck()
   }, [user?.id, initialUser?.id, authOpen, loadSavedDeck])
-
-  const authCallbackUrl = () => {
-    const callbackUrl = new URL(process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`)
-    if (purchasePlan) callbackUrl.searchParams.set('next', `/dashboard?purchase=${purchasePlan}`)
-    return callbackUrl.toString()
-  }
 
   const handleAuthSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (authMode === 'sign-up' && (password.length < 12 || password !== confirmPassword)) {
-      setAuthError(password !== confirmPassword ? 'Passwords do not match' : 'Choose a password with at least 12 characters.')
+    if (authMode === 'sign-up' && (Array.from(password).length < 12 || password !== confirmPassword)) {
+      setAuthError(password !== confirmPassword ? 'Passwords do not match.' : 'Choose a password with at least 12 characters.')
       return
     }
     setBusy(true)
@@ -170,30 +168,24 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     setAuthMessage('')
 
     try {
-      if (authMode === 'sign-up') {
-        const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authCallbackUrl(), data: { display_name: deck.name } } })
-        if (error) throw error
-        setPassword('')
-        setConfirmPassword('')
-        setAuthMode('sign-in')
-        setAuthMessage('Account created. You can now sign in.')
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        if (error) throw error
-        setAuthOpen(false)
-        setStatus('Signed in successfully.')
+      const response = await fetch(`/api/auth/${authMode === 'sign-up' ? 'signup' : 'login'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
+      })
+      const result = await response.json().catch(() => ({})) as { error?: string }
+      if (!response.ok) {
+        setAuthError(result.error || 'We could not complete sign-in. Please try again.')
+        return
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : ''
-      setAuthError(/rate limit|too many|429/i.test(message)
-        ? 'Too many attempts. Please wait a moment and try again.'
-        : /confirm|not confirmed/i.test(message)
-          ? 'Please confirm your email using the message we sent you, then sign in.'
-          : /weak password|password.*(short|at least)|at least.*password/i.test(message)
-            ? 'Choose a password with at least 12 characters.'
-            : authMode === 'sign-in' && /invalid|credentials|password|user not found|email/i.test(message)
-              ? 'Invalid email or password.'
-              : 'We could not complete sign-in. Please try again.')
+      await refreshAuth()
+      broadcastChange()
+      setPassword('')
+      setConfirmPassword('')
+      setAuthOpen(false)
+      setStatus(authMode === 'sign-up' ? 'Your account is ready. You are signed in.' : 'Signed in successfully.')
+    } catch {
+      setAuthError('We could not complete sign-in. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -343,15 +335,21 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     setBusy(true)
     setStatus('')
     try {
-      const slug = savedSlug || `${content.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${crypto.randomUUID().slice(0, 6)}`
+      const slugPrefix = content.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'creator'
+      const slug = savedSlug || `${slugPrefix}-${crypto.randomUUID().slice(0, 6)}`
       const payload = { ...content, packages: content.packages.split('\n').filter(Boolean) }
-      const { data, error } = await supabase.from('vibedeck_decks').upsert({ user_id: user.id, slug, content: payload, published: true, updated_at: new Date().toISOString() }, { onConflict: 'slug' }).select('slug').single()
-      if (error) {
-        setStatus('Could not publish your deck. Please try again.')
+      const response = await fetch('/api/decks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, content: payload }),
+      })
+      const result = await response.json().catch(() => ({})) as { slug?: string; error?: string }
+      if (!response.ok || !result.slug) {
+        setStatus(result.error || 'Could not publish your deck. Please try again.')
         return null
       }
-      setSavedSlug(data.slug)
-      return data.slug
+      setSavedSlug(result.slug)
+      return result.slug
     } finally {
       setBusy(false)
     }
@@ -370,7 +368,17 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     const slug = await saveDeck(deck)
     if (slug) { setStatus('Your deck is live and ready to share.'); setActiveTab('share') }
   }
-  const signOut = async () => { await supabase.auth.signOut(); setSavedSlug(''); setStatus('Demo mode is ready whenever you are.') }
+  const signOut = async () => {
+    const response = await fetch('/api/auth/logout', { method: 'POST' })
+    if (!response.ok) {
+      setStatus('We could not sign you out. Please try again.')
+      return
+    }
+    await refreshAuth()
+    broadcastChange()
+    setSavedSlug('')
+    setStatus('Demo mode is ready whenever you are.')
+  }
   const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/deck/${savedSlug || 'sofia-laurent'}` : `/deck/${savedSlug || 'sofia-laurent'}`
   const copyLink = async () => { await navigator.clipboard.writeText(shareUrl); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
   const saveLuxuryPdf = async () => {
@@ -423,5 +431,5 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
     <CreativeDirectorChat mode="drawer" deck={deck} onApply={applyAssistantDeck} open={assistantOpen} onToggle={()=>{if(!isPro){openProModal();return}setAssistantOpen((current)=>!current)}}/>
     {generateModalOpen&&<div className="inquiry-overlay generator-overlay" onClick={event=>{if(event.target===event.currentTarget&&!generatingDeck)setGenerateModalOpen(false)}}><section className="generator-panel" role="dialog" aria-modal="true" aria-labelledby="generator-title"><button type="button" className="generator-close" aria-label="Close deck generator" onClick={()=>setGenerateModalOpen(false)} disabled={generatingDeck}>×</button><span className="eyebrow">A DECK THAT SOUNDS LIKE YOU</span><h2 id="generator-title">Build your custom deck</h2><p>Share a few details. Your story, stats, packages, and palette will update together.</p><CreativeDirectorChat mode="embedded" deck={deck} onApply={applyAssistantDeck}/><form className="generator-form" onSubmit={generateFullDeck}><label htmlFor="generator-name">Name / Brand<input id="generator-name" value={generationForm.name} maxLength={100} required onChange={event=>setGenerationForm(current=>({...current,name:event.target.value}))} autoFocus/></label><label htmlFor="generator-niche">Niche<input id="generator-niche" value={generationForm.niche} maxLength={120} placeholder="Beauty, Food, Tech, Fitness" required onChange={event=>setGenerationForm(current=>({...current,niche:event.target.value}))}/></label><label htmlFor="generator-audience">Follower Count / Reach<input id="generator-audience" value={generationForm.audience} maxLength={80} placeholder="125K followers · 40K reach" required onChange={event=>setGenerationForm(current=>({...current,audience:event.target.value}))}/><small>Enter both metrics separated by a dot, comma, or pipe when available.</small></label><label htmlFor="generator-tone">Tone<select id="generator-tone" value={generationForm.tone} onChange={event=>setGenerationForm(current=>({...current,tone:event.target.value}))}><option>Editorial Luxury</option><option>Bold &amp; Modern</option><option>Warm &amp; Friendly</option></select></label>{generationError&&<p className="generator-error" role="alert">{generationError}</p>}<div className="generator-actions"><button type="button" className="button button-outline" onClick={()=>setGenerateModalOpen(false)} disabled={generatingDeck}>Cancel</button><button type="submit" className="button button-dark" disabled={generatingDeck}>{generatingDeck?<LoaderCircle size={14} className="spin"/>:<Sparkles size={14}/>} {generatingDeck?'Building your deck…':'Generate my deck'}</button></div></form></section></div>}
     {proModalOpen&&<div className="inquiry-overlay pro-unlock-overlay" onClick={event=>{if(event.target===event.currentTarget)setProModalOpen(false)}}><section className="pro-unlock-panel" role="dialog" aria-modal="true" aria-labelledby="pro-unlock-title"><button type="button" className="pro-unlock-close" aria-label="Close Pro upgrade dialog" onClick={()=>setProModalOpen(false)}>×</button><span className="pro-unlock-eyebrow">THE NEXT CHAPTER</span><h2 id="pro-unlock-title">Make room for more.</h2><p>Unlock a more expansive studio, shaped for creators ready to build beyond the first page.</p><ul className="pro-unlock-list"><li><Sparkles size={14}/> AI Creative Director and full-deck generation</li><li><Eye size={14}/> Unlimited decks and multi-tab sites</li><li><ArrowRight size={14}/> Brand pitches, bio polish, and more</li></ul><button type="button" className="studio-plan-action" onClick={()=>void beginPurchase('pro')} disabled={checkoutBusy}>{checkoutBusy?<LoaderCircle size={14} className="spin"/>:null}{checkoutBusy?'Preparing secure checkout…':'Upgrade to Pro · $12 / month'}</button><small className="pro-unlock-footnote">Secure checkout by Dodo Payments · Cancel anytime</small>{checkoutError&&<p className="billing-error" role="alert">{checkoutError}</p>}</section></div>}
-    {authOpen&&<div className="inquiry-overlay auth-overlay" onClick={event=>{if(event.target===event.currentTarget)closeAuth()}}><section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" style={{margin:0,position:'relative'}}><button type="button" aria-label="Close authentication dialog" onClick={closeAuth} className="auth-close">×</button><span className="eyebrow">A BETTER FIRST INTRODUCTION</span><h2 id="auth-title">{authMode==='sign-up'?'Your next chapter starts here.':'Welcome back.'}</h2><p>{authMode==='sign-up'?'Create a free account to publish and track your deck.':'Sign in to edit your creator deck.'}</p><form onSubmit={handleAuthSubmit}><label htmlFor="auth-email">Email<input id="auth-email" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/></label><label htmlFor="auth-password">Password<span className="auth-password-control"><input id="auth-password" type={showPassword?'text':'password'} value={password} onChange={event=>setPassword(event.target.value)} required minLength={authMode==='sign-up'?12:1} autoComplete={authMode==='sign-up'?'new-password':'current-password'} aria-describedby={authMode==='sign-up'?'auth-password-help':undefined}/><button type="button" className="auth-password-toggle" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(current=>!current)}>{showPassword?<EyeOff size={15}/>:<Eye size={15}/>}</button></span>{authMode==='sign-up'&&<small id="auth-password-help">At least 12 characters</small>}</label>{authMode==='sign-up'&&<label htmlFor="auth-confirm-password">Confirm password<span className="auth-password-control"><input id="auth-confirm-password" type={showConfirmPassword?'text':'password'} value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} required autoComplete="new-password" aria-invalid={passwordMismatch} aria-describedby={passwordMismatch?'auth-password-mismatch':undefined}/><button type="button" className="auth-password-toggle" aria-label={showConfirmPassword?'Hide confirm password':'Show confirm password'} aria-pressed={showConfirmPassword} onClick={()=>setShowConfirmPassword(current=>!current)}>{showConfirmPassword?<EyeOff size={15}/>:<Eye size={15}/>}</button></span>{passwordMismatch&&<small id="auth-password-mismatch" className="auth-password-mismatch" role="alert">Passwords do not match</small>}</label>}<button type="submit" disabled={busy||(authMode==='sign-up'&&(password.length<12||password!==confirmPassword))}>{busy?'Please wait…':authMode==='sign-up'?'Create account':'Sign in'}</button></form>{authError&&<p className="auth-error" role="alert">{authError}</p>}{authMessage&&<p className="auth-message" role="status" aria-live="polite">{authMessage}</p>}<button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='sign-up'?'sign-in':'sign-up');setAuthError('');setAuthMessage('')}}>{authMode==='sign-up'?'Already have an account? Sign in':'New to VibeDeck? Create a free account'}</button><button type="button" className="auth-switch" onClick={closeAuth}>Explore without an account</button></section></div>}</main>
+    {authOpen&&<div className="inquiry-overlay auth-overlay" onClick={event=>{if(event.target===event.currentTarget)closeAuth()}}><section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" style={{margin:0,position:'relative'}}><button type="button" aria-label="Close authentication dialog" onClick={closeAuth} className="auth-close">×</button><span className="eyebrow">A BETTER FIRST INTRODUCTION</span><div className="auth-tabs" role="group" aria-label="Choose an account action"><button type="button" aria-pressed={authMode==='sign-in'} onClick={()=>{setAuthMode('sign-in');setAuthError('');setAuthMessage('')}}>Sign in</button><button type="button" aria-pressed={authMode==='sign-up'} onClick={()=>{setAuthMode('sign-up');setAuthError('');setAuthMessage('')}}>Create account</button></div><h2 id="auth-title">{authMode==='sign-up'?'Your next chapter starts here.':'Welcome back.'}</h2><p>{authMode==='sign-up'?'Create a free account to publish and track your deck.':'Sign in to edit your creator deck.'}</p><form onSubmit={handleAuthSubmit}><label htmlFor="auth-email">Email<input id="auth-email" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/></label><label htmlFor="auth-password">Password<span className="auth-password-control"><input id="auth-password" type={showPassword?'text':'password'} value={password} maxLength={72} onChange={event=>setPassword(event.target.value)} required minLength={authMode==='sign-up'?12:1} autoComplete={authMode==='sign-up'?'new-password':'current-password'} aria-describedby={authMode==='sign-up'?'auth-password-help':undefined}/><button type="button" className="auth-password-toggle" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(current=>!current)}>{showPassword?<EyeOff size={15}/>:<Eye size={15}/>}</button></span>{authMode==='sign-up'&&<small id="auth-password-help">At least 12 characters. Passwords are stored securely and never emailed.</small>}</label>{authMode==='sign-up'&&<label htmlFor="auth-confirm-password">Confirm password<span className="auth-password-control"><input id="auth-confirm-password" type={showConfirmPassword?'text':'password'} value={confirmPassword} maxLength={72} onChange={event=>setConfirmPassword(event.target.value)} required autoComplete="new-password" aria-invalid={passwordMismatch} aria-describedby={passwordMismatch?'auth-password-mismatch':undefined}/><button type="button" className="auth-password-toggle" aria-label={showConfirmPassword?'Hide confirm password':'Show confirm password'} aria-pressed={showConfirmPassword} onClick={()=>setShowConfirmPassword(current=>!current)}>{showConfirmPassword?<EyeOff size={15}/>:<Eye size={15}/>}</button></span>{passwordMismatch&&<small id="auth-password-mismatch" className="auth-password-mismatch" role="alert">Passwords do not match</small>}</label>}<button type="submit" disabled={busy||(authMode==='sign-up'&&(password.length<12||password!==confirmPassword))}>{busy?'Please wait…':authMode==='sign-up'?'Create account':'Sign in'}</button></form>{authError&&<p className="auth-error" role="alert">{authError}</p>}{authMessage&&<p className="auth-message" role="status" aria-live="polite">{authMessage}</p>}<button type="button" className="auth-switch" onClick={closeAuth}>Explore without an account</button></section></div>}</main>
 }

@@ -4,7 +4,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, X } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import ExportEventKit from '@/components/export-event-kit'
 import CurrencySwitcher from '@/components/currency-switcher'
 import { formatDeckPrice, type DeckCurrency } from '@/lib/currency'
@@ -26,17 +25,25 @@ export default function PublicDeck({ deck, deckId, demo = false }: { deck: Deck;
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('print') === '1') window.setTimeout(() => window.print(), 600)
     if (!deckId || demo) return
-    const supabase = createClient()
-    void supabase.from('vibedeck_views').insert({ deck_id: deckId, source: typeof navigator !== 'undefined' && /Mobi/i.test(navigator.userAgent) ? 'mobile' : 'desktop' })
+    void fetch(`/api/decks/${encodeURIComponent(deckId)}/views`, { method: 'POST', keepalive: true })
   }, [deckId, demo])
   const sendInquiry = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setBusy(true); setError('')
     if (demo || !deckId) { setSent(true); setBusy(false); return }
-    const supabase = createClient()
-    const { error: insertError } = await supabase.from('vibedeck_inquiries').insert({ deck_id: deckId, brand_name: brand.trim(), email: email.trim(), message: message.trim(), package_name: (selectedPackage || packages[0] || '').slice(0, 200) || null, campaign_timeline: campaignTimeline.slice(0, 200) })
-    if (insertError) setError('We could not send your note just now. Please try again.')
-    else setSent(true)
-    setBusy(false)
+    try {
+      const response = await fetch(`/api/decks/${encodeURIComponent(deckId)}/inquiries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ brandName: brand, email, message, packageName: selectedPackage || packages[0] || '', campaignTimeline }),
+      })
+      const result = await response.json().catch(() => ({})) as { error?: string }
+      if (!response.ok) setError(result.error || 'We could not send your note just now. Please try again.')
+      else setSent(true)
+    } catch {
+      setError('We could not send your note just now. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
   const packages = Array.isArray(deck.packages) ? deck.packages : deck.packages.split('\n').filter(Boolean)
   const inkStyle = deck.autoContrast === false && deck.textColor ? { '--deck-ink': deck.textColor } as React.CSSProperties : undefined

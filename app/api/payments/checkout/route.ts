@@ -1,14 +1,20 @@
 import DodoPayments from 'dodopayments'
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, isSameOriginRequest } from '@/lib/auth/session'
 
 export const runtime = 'nodejs'
 
 type Plan = 'pro' | 'agency'
 
 export async function POST(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Request rejected.' }, { status: 403 })
+
+  let user: Awaited<ReturnType<typeof getSessionUser>>
+  try {
+    user = await getSessionUser()
+  } catch {
+    return NextResponse.json({ error: 'We could not verify your account. Please try again.' }, { status: 503 })
+  }
   if (!user) return NextResponse.json({ requiresAuth: true }, { status: 401 })
 
   const body = await request.json().catch(() => null) as { plan?: unknown } | null
