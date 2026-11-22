@@ -173,7 +173,10 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
       if (authMode === 'sign-up') {
         const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authCallbackUrl(), data: { display_name: deck.name } } })
         if (error) throw error
-        setAuthMessage('Check your email to confirm your account, then return here to sign in.')
+        setPassword('')
+        setConfirmPassword('')
+        setAuthMode('sign-in')
+        setAuthMessage('Account created. You can now sign in.')
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (error) throw error
