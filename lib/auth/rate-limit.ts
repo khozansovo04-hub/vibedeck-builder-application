@@ -64,5 +64,5 @@ export async function recordAuthAttempt(request: Request, action: 'signup' | 'lo
 export async function clearAuthAttempts(request: Request, action: 'signup' | 'login' | 'inquiry', email: string) {
   const buckets = [`${action}:ip:${clientAddress(request)}`]
   if (email) buckets.push(`${action}:email:${email}`)
-  await dbQuery('delete from public.vibedeck_auth_rate_limits where bucket_key = any($1::text[])', buckets.map(fingerprint))
+  await dbQuery('delete from public.vibedeck_auth_rate_limits where bucket_key = any($1::text[])', [buckets.map(fingerprint)])
 }
