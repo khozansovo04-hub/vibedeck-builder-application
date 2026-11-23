@@ -178,12 +178,19 @@ export default function DashboardStudio({ initialUser, initialDeck, initialSlug,
         setAuthError(result.error || 'We could not complete sign-in. Please try again.')
         return
       }
+      if (authMode === 'sign-up') {
+        setPassword('')
+        setConfirmPassword('')
+        setAuthMode('sign-in')
+        setAuthMessage('Your account is ready. Sign in with your new password.')
+        return
+      }
       await refreshAuth()
       broadcastChange()
       setPassword('')
       setConfirmPassword('')
       setAuthOpen(false)
-      setStatus(authMode === 'sign-up' ? 'Your account is ready. You are signed in.' : 'Signed in successfully.')
+      setStatus('Signed in successfully.')
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'The request could not be completed.')
     } finally {
