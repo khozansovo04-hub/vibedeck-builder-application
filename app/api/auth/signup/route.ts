@@ -42,6 +42,13 @@ export async function POST(request: Request) {
     setSessionCookie(response, await issueSession(user.id))
     return response
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 503 })
+    console.error('[v0] Signup request failed', err)
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === '23505') {
+      return NextResponse.json(
+        { error: 'We could not create this account. If you already have one, try signing in.' },
+        { status: 409 },
+      )
+    }
+    return NextResponse.json({ error: 'We could not create your account. Please try again.' }, { status: 503 })
   }
 }

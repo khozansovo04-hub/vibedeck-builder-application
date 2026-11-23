@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     setSessionCookie(response, await issueSession(user.id))
     return response
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 503 })
+    console.error('[v0] Login request failed', err)
+    return NextResponse.json({ error: 'We could not sign you in right now. Please try again.' }, { status: 503 })
   }
 }
