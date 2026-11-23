@@ -8,8 +8,12 @@ export function getPool() {
   const connectionString = process.env.POSTGRES_URL ?? process.env.POSTGRES_PRISMA_URL
   if (!connectionString) throw new Error('A PostgreSQL connection string is required.')
 
+  const databaseUrl = new URL(connectionString)
+  databaseUrl.searchParams.delete('sslmode')
+
   pool = new Pool({
-    connectionString,
+    connectionString: databaseUrl.toString(),
+    ssl: { rejectUnauthorized: false },
     max: 4,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
@@ -20,16 +24,6 @@ export function getPool() {
 
 export async function dbQuery<Row extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []) {
   return getPool().query<Row>(text, values)
-}
-
-export async function ensureVibedeckUsersTable() {
-  await dbQuery(`CREATE TABLE IF NOT EXISTS public.vibedeck_users (
-    id uuid primary key default gen_random_uuid(),
-    email text unique not null,
-    password_hash text not null,
-    plan text default 'free',
-    created_at timestamptz default now()
-  )`)
 }
 
 export async function withTransaction<T>(run: (client: PoolClient) => Promise<T>) {

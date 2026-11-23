@@ -1,10 +1,9 @@
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
-import { dbQuery, ensureVibedeckUsersTable } from '@/lib/db'
+import { supabaseAdmin } from '@/lib/supabase/admin'
 import { clearAuthAttempts, isAuthRateLimited, recordAuthAttempt } from '@/lib/auth/rate-limit'
-import { isSameOriginRequest, issueSession, setSessionCookie, type SessionUser } from '@/lib/auth/session'
+import { isSameOriginRequest, issueSession, setSessionCookie } from '@/lib/auth/session'
 
-type LoginRow = SessionUser & { password_hash: string }
 const DUMMY_PASSWORD_HASH = '$2b$12$o1LXbzdsu9RawhDjsA7CouxO1kpLXMt3wqEcZFxRv3CGcNygd146y'
 
 export async function POST(request: Request) {
@@ -24,12 +23,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Too many attempts. Please try again in 15 minutes.' }, { status: 429 })
     }
 
-    await ensureVibedeckUsersTable()
-    const result = await dbQuery<LoginRow>(
-      'select id, email, password_hash, plan from public.vibedeck_users where email = $1 limit 1',
-      [email],
-    )
-    const user = result.rows[0]
+    const { data: user, error } = await supabaseAdmin
+      .from('vibedeck_users')
+      .select('id, email, password_hash, plan')
+      .eq('email', email)
+      .maybeSingle()
+    if (error) throw error
     const passwordIsValid = await bcrypt.compare(password, user?.password_hash ?? DUMMY_PASSWORD_HASH)
 
     if (!user || !passwordIsValid) {
