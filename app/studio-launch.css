@@ -329,21 +329,37 @@
 
 .studio-layout.preview-fullscreen {
   display: block;
+  min-height: 100vh;
 }
 
+.dashboard.preview-mode-active .studio-topbar,
 .preview-fullscreen .editor-panel {
   display: none;
 }
 
-.preview-fullscreen .studio-preview {
-  min-height: calc(100vh - 72px);
+.dashboard .studio-layout.preview-fullscreen .studio-preview {
+  position: static;
+  inset: auto;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
   padding: clamp(18px, 4vw, 64px);
 }
 
-.preview-fullscreen .deck-preview {
+.dashboard .studio-layout.preview-fullscreen .deck-preview {
   width: min(1440px, 100%);
+  height: auto;
   min-height: 75vh;
+  overflow: visible;
   margin: 0 auto;
+}
+
+.dashboard .deck-preview .preview-offer {
+  color: #201b11;
+}
+
+.dashboard .deck-preview .preview-contact {
+  color: #fff;
 }
 
 @media (max-width: 900px) {
