@@ -37,6 +37,11 @@ const inkPresets = [
   { label: 'Pure White', value: '#FFFFFF' }, { label: 'Solar Yellow', value: '#F4C542' },
   { label: 'Botanical Green', value: '#2F7A59' }, { label: 'Ocean Blue', value: '#168AAD' },
   { label: 'Violet Ink', value: '#6554C0' }, { label: 'Plum Velvet', value: '#8A4568' },
+  { label: 'Midnight Navy', value: '#1E3A5F' }, { label: 'Forest Green', value: '#245C45' },
+  { label: 'Deep Teal', value: '#0F766E' }, { label: 'Cobalt Blue', value: '#2563EB' },
+  { label: 'Indigo Ink', value: '#4338CA' }, { label: 'Crimson', value: '#A61B1B' },
+  { label: 'Burnt Sienna', value: '#9A3412' }, { label: 'Berry', value: '#9D174D' },
+  { label: 'Royal Plum', value: '#6B2F80' }, { label: 'Steel Slate', value: '#475569' },
 ]
 const photoFrameOptions = [
   { id: 'arch' as const, name: 'Luxury Arch', symbol: '𝐀' },
