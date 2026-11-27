@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     const dodo = new DodoPayments({ bearerToken: apiKey, environment: 'live_mode' })
     const checkout = await dodo.checkoutSessions.create({
       product_cart: [{ product_id: productId, quantity: 1 }],
+      subscription_data: plan === 'pro' ? { trial_period_days: 7 } : undefined,
       customer: user.email ? { email: user.email } : undefined,
       return_url: new URL('/dashboard?upgraded=true', request.url).toString(),
       cancel_url: new URL('/#pricing', request.url).toString(),
