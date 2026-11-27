@@ -20,6 +20,8 @@ const themes = [
   { id: 'emerald', name: 'Emerald Velvet' }, { id: 'sapphire', name: 'Midnight Sapphire' }, { id: 'sage', name: 'Sage Botanical' },
   { id: 'espresso', name: 'Espresso Silk' }, { id: 'burgundy', name: 'Burgundy Chateau' }, { id: 'pearl', name: 'Pearl Minimal' },
   { id: 'lavender', name: 'Lavender Mist' }, { id: 'terracotta', name: 'Terracotta Sun' }, { id: 'titanium', name: 'Cyber Titanium' },
+  { id: 'coastal', name: 'Coastal Glass' }, { id: 'honeycomb', name: 'Honeycomb Gold' }, { id: 'rosewood', name: 'Rosewood' },
+  { id: 'glacier', name: 'Glacier Blue' }, { id: 'poppy', name: 'Poppy Red' },
 ] as const
 const typographyStyles = [
   { id: 'vogue', name: 'Vogue Editorial Serif' }, { id: 'power', name: 'Bold Power Sans' },

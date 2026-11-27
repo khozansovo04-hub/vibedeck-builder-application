@@ -41,6 +41,11 @@
 .deck-preview.lavender,.deck-public.lavender{--deck-bg:#ede7f2;--deck-ink:#382d47;--deck-accent:#816c95;--deck-accent-ink:#fff;--deck-soft:#e5ddeb;--deck-muted:#70647a;--deck-line:#c9bdcf}
 .deck-preview.terracotta,.deck-public.terracotta{--deck-bg:#b86144;--deck-ink:#fff3e7;--deck-accent:#f0c58e;--deck-accent-ink:#352017;--deck-soft:#f0c58e;--deck-muted:#f9e6d6;--deck-line:#dc9a7f}
 .deck-preview.titanium,.deck-public.titanium{--deck-bg:#3f4953;--deck-ink:#f3f7fa;--deck-accent:#a8efff;--deck-accent-ink:#19333d;--deck-soft:#a8efff;--deck-muted:#c5d1d7;--deck-line:#77838b}
+.deck-preview.coastal,.deck-public.coastal{--deck-bg:#e3f2ef;--deck-ink:#203c39;--deck-accent:#2d7d78;--deck-accent-ink:#fff;--deck-soft:#d0e7e2;--deck-muted:#54716c;--deck-line:#bdd8d2}
+.deck-preview.honeycomb,.deck-public.honeycomb{--deck-bg:#f4e7b9;--deck-ink:#40351b;--deck-accent:#896719;--deck-accent-ink:#fffaf0;--deck-soft:#e9d89f;--deck-muted:#6d5d37;--deck-line:#d9c78c}
+.deck-preview.rosewood,.deck-public.rosewood{--deck-bg:#472833;--deck-ink:#fbf1f2;--deck-accent:#dda0ab;--deck-accent-ink:#3d2028;--deck-soft:#dda0ab;--deck-muted:#dec8cc;--deck-line:#77515b}
+.deck-preview.glacier,.deck-public.glacier{--deck-bg:#e8f1f5;--deck-ink:#263b4a;--deck-accent:#4b7893;--deck-accent-ink:#fff;--deck-soft:#d8e7ee;--deck-muted:#5d7481;--deck-line:#c1d4dd}
+.deck-preview.poppy,.deck-public.poppy{--deck-bg:#ad443b;--deck-ink:#fff5ed;--deck-accent:#f1bd88;--deck-accent-ink:#39201b;--deck-soft:#f1bd88;--deck-muted:#f5d9cc;--deck-line:#d78270}
 .theme-picker{grid-template-columns:repeat(3,minmax(0,1fr));max-height:232px;overflow:auto;overscroll-behavior:contain;padding:2px}
 .theme-choice{min-width:0;min-height:58px;line-height:1.25;border-radius:2px}
 .theme-choice:focus-visible,.full-deck-button:focus-visible,.pitch-copy-button:focus-visible{outline:2px solid #8d6c36;outline-offset:2px}
@@ -56,6 +61,11 @@
 .theme-swatch.lavender{background:linear-gradient(135deg,#ede7f2 50%,#816c95 50%)}
 .theme-swatch.terracotta{background:linear-gradient(135deg,#b86144 50%,#f0c58e 50%)}
 .theme-swatch.titanium{background:linear-gradient(135deg,#3f4953 50%,#a8efff 50%)}
+.theme-swatch.coastal{background:linear-gradient(135deg,#e3f2ef 50%,#2d7d78 50%)}
+.theme-swatch.honeycomb{background:linear-gradient(135deg,#f4e7b9 50%,#896719 50%)}
+.theme-swatch.rosewood{background:linear-gradient(135deg,#472833 50%,#dda0ab 50%)}
+.theme-swatch.glacier{background:linear-gradient(135deg,#e8f1f5 50%,#4b7893 50%)}
+.theme-swatch.poppy{background:linear-gradient(135deg,#ad443b 50%,#f1bd88 50%)}
 .full-deck-button{width:100%;min-height:48px;margin-top:20px;border:1px solid #b6955a;background:linear-gradient(115deg,#211b14,#59472c);color:#fff9ed;display:flex;align-items:center;justify-content:center;gap:9px;font-size:11px;font-weight:600;letter-spacing:.03em;cursor:pointer;box-shadow:0 8px 22px #49371c20;transition:transform .2s,box-shadow .2s,opacity .2s}
 .full-deck-button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 25px #49371c30}
 .full-deck-button:disabled{cursor:wait;opacity:.72}
