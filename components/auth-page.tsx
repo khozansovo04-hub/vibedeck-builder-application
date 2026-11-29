@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '@/components/auth-provider'
 
 type AuthPageProps = { mode: 'sign-in' | 'sign-up' }
@@ -13,6 +14,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const isSignUp = mode === 'sign-up'
@@ -49,8 +52,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
       <p className="local-auth-description">{isSignUp ? 'Create your free account and start building your deck.' : 'Sign in to pick up right where you left off.'}</p>
       <form onSubmit={submit} className="local-auth-form">
         <label htmlFor="local-auth-email">Email address<input id="local-auth-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-        <label htmlFor="local-auth-password">Password<input id="local-auth-password" type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} minLength={isSignUp ? 12 : 1} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required />{isSignUp && <small>Use at least 12 characters.</small>}</label>
-        {isSignUp && <label htmlFor="local-auth-confirm">Confirm password<input id="local-auth-confirm" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>}
+        <label htmlFor="local-auth-password">Password<span className="auth-password-control"><input id="local-auth-password" type={showPassword ? 'text' : 'password'} autoComplete={isSignUp ? 'new-password' : 'current-password'} minLength={isSignUp ? 12 : 1} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required /><button type="button" className="auth-password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}</button></span>{isSignUp && <small>Use at least 12 characters.</small>}</label>
+        {isSignUp && <label htmlFor="local-auth-confirm">Confirm password<span className="auth-password-control"><input id="local-auth-confirm" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={12} maxLength={72} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /><button type="button" className="auth-password-toggle" aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword((visible) => !visible)}>{showConfirmPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}</button></span></label>}
         {error && <p className="local-auth-error" role="alert">{error}</p>}
         <button className="button button-dark local-auth-submit" type="submit" disabled={busy || !initialized} aria-busy={busy}>{busy ? 'Please wait…' : isSignUp ? 'Create free account' : 'Log in'}</button>
       </form>
