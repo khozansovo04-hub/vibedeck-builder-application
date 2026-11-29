@@ -1,74 +1,115 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
-import useSWR from 'swr'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 type AuthUser = { id: string; email: string; plan: string }
-type SessionResponse = { user: AuthUser | null }
+type StoredAccount = { id: string; email: string; salt: string; passwordHash: string }
 type AuthContextValue = {
   user: AuthUser | null
   initialized: boolean
   refresh: () => Promise<void>
-  broadcastChange: () => void
+  signIn: (email: string, password: string) => Promise<void>
+  signUp: (email: string, password: string) => Promise<void>
+  signOut: () => Promise<void>
 }
 
-const AUTH_CHANNEL = 'vibedeck-auth-sync'
-const AUTH_SYNC_MESSAGE = 'AUTH_SESSION_CHANGED'
-const AUTH_ENDPOINT = '/api/auth/me'
-
-async function fetchSession(url: string): Promise<SessionResponse> {
-  const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' })
-  if (response.status === 401) return { user: null }
-  if (!response.ok) throw new Error('Could not load the current session.')
-  return response.json() as Promise<SessionResponse>
-}
+const ACCOUNTS_KEY = 'vibedeck:local:accounts'
+const SESSION_KEY = 'vibedeck:local:session'
+const PBKDF2_ITERATIONS = 210_000
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+function readSession(): AuthUser | null {
+  try {
+    const value = localStorage.getItem(SESSION_KEY)
+    if (!value) return null
+    const session = JSON.parse(value) as AuthUser
+    return typeof session.id === 'string' && typeof session.email === 'string'
+      ? { id: session.id, email: session.email, plan: 'free' }
+      : null
+  } catch {
+    return null
+  }
+}
+
+function readAccounts(): StoredAccount[] {
+  const value = localStorage.getItem(ACCOUNTS_KEY)
+  if (!value) return []
+  const accounts = JSON.parse(value) as unknown
+  if (!Array.isArray(accounts)) throw new Error('Saved local accounts could not be read.')
+  return accounts as StoredAccount[]
+}
+
+function bytesToHex(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function hashPassword(password: string, salt: string) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' }, key, 256)
+  return bytesToHex(new Uint8Array(bits))
+}
+
+function localSession(user: StoredAccount): AuthUser {
+  return { id: user.id, email: user.email, plan: 'free' }
+}
+
 export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { data, isLoading, mutate } = useSWR<SessionResponse>(AUTH_ENDPOINT, fetchSession, {
-    revalidateOnFocus: true,
-    revalidateOnReconnect: true,
-    shouldRetryOnError: false,
-  })
-  const channelRef = useRef<BroadcastChannel | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [initialized, setInitialized] = useState(false)
 
   const refresh = useCallback(async () => {
-    try {
-      const next = await fetchSession(AUTH_ENDPOINT)
-      await mutate(next, { revalidate: false })
-    } catch {
-    }
-  }, [mutate])
+    setUser(readSession())
+    setInitialized(true)
+  }, [])
 
-  const broadcastChange = useCallback(() => {
-    channelRef.current?.postMessage({ type: AUTH_SYNC_MESSAGE })
+  const signUp = useCallback(async (email: string, password: string) => {
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedEmail || !normalizedEmail.includes('@')) throw new Error('Enter a valid email address.')
+    if (password.length < 12) throw new Error('Choose a password with at least 12 characters.')
+
+    const accounts = readAccounts()
+    if (accounts.some((account) => account.email === normalizedEmail)) throw new Error('An account with this email already exists in this browser.')
+
+    const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)))
+    const account: StoredAccount = {
+      id: crypto.randomUUID(),
+      email: normalizedEmail,
+      salt,
+      passwordHash: await hashPassword(password, salt),
+    }
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...accounts, account]))
+    const nextUser = localSession(account)
+    localStorage.setItem(SESSION_KEY, JSON.stringify(nextUser))
+    setUser(nextUser)
+  }, [])
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const normalizedEmail = email.trim().toLowerCase()
+    const account = readAccounts().find((entry) => entry.email === normalizedEmail)
+    if (!account || await hashPassword(password, account.salt) !== account.passwordHash) {
+      throw new Error('Email or password is incorrect.')
+    }
+    const nextUser = localSession(account)
+    localStorage.setItem(SESSION_KEY, JSON.stringify(nextUser))
+    setUser(nextUser)
+  }, [])
+
+  const signOut = useCallback(async () => {
+    localStorage.removeItem(SESSION_KEY)
+    setUser(null)
   }, [])
 
   useEffect(() => {
-    if (!('BroadcastChannel' in window)) return
-    try {
-      const channel = new BroadcastChannel(AUTH_CHANNEL)
-      channelRef.current = channel
-      channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
-        if (event.data?.type === AUTH_SYNC_MESSAGE) void refresh()
-      }
-      return () => {
-        channel.close()
-        channelRef.current = null
-      }
-    } catch {
-      channelRef.current = null
+    void refresh()
+    const syncSession = (event: StorageEvent) => {
+      if (event.key === SESSION_KEY || event.key === null) setUser(readSession())
     }
+    window.addEventListener('storage', syncSession)
+    return () => window.removeEventListener('storage', syncSession)
   }, [refresh])
 
-  const value = useMemo(() => ({
-    user: data?.user ?? null,
-    initialized: !isLoading,
-    refresh,
-    broadcastChange,
-  }), [data?.user, isLoading, refresh, broadcastChange])
-
+  const value = useMemo(() => ({ user, initialized, refresh, signIn, signUp, signOut }), [user, initialized, refresh, signIn, signUp, signOut])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
