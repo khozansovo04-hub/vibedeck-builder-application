@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Copy, Eye, EyeOff, ExternalLink, ImagePlus, LoaderCircle, LogOut, Monitor, Send, Sparkles, Smartphone } from 'lucide-react'
 import ExportEventKit from '@/components/export-event-kit'
@@ -76,7 +76,7 @@ const photoFitOptions = [
 const recentViews = [{ city: 'New York, US', when: '1m 42s ago', device: 'Desktop' }, { city: 'London, UK', when: '18m ago', device: 'Mobile' }, { city: 'Los Angeles, US', when: '2h ago', device: 'Desktop' }]
 
 type BillingPlan = 'pro' | 'agency'
-type DashboardProps = { initialUser?: { id: string; email?: string }; initialAuthOpen?: boolean; initialAuthMode?: 'sign-in' | 'sign-up'; initialDeck?: Partial<Deck>; initialSlug?: string; initialViews?: { source: string | null; viewed_at: string }[]; initialViewCount?: number; initialInquiries?: { id: string; brand_name: string; email: string; message: string; package_name?: string | null; campaign_timeline?: string | null; created_at: string }[]; initialPlan?: BillingPlan | null; purchasePlan?: BillingPlan; purchaseComplete?: boolean }
+type DashboardProps = { initialUser?: { id: string; email?: string }; initialDeck?: Partial<Deck>; initialSlug?: string; initialViews?: { source: string | null; viewed_at: string }[]; initialViewCount?: number; initialInquiries?: { id: string; brand_name: string; email: string; message: string; package_name?: string | null; campaign_timeline?: string | null; created_at: string }[]; initialPlan?: BillingPlan | null; purchasePlan?: BillingPlan; purchaseComplete?: boolean }
 
 async function fetchEntitlement(url: string) {
   const response = await fetch(url)
@@ -84,14 +84,14 @@ async function fetchEntitlement(url: string) {
   return response.json() as Promise<{ plan: BillingPlan | null; status: string | null }>
 }
 
-export default function DashboardStudio({ initialUser, initialAuthOpen = false, initialAuthMode = 'sign-up', initialDeck, initialSlug, initialViews = [], initialViewCount = 0, initialInquiries = [], initialPlan = null, purchasePlan, purchaseComplete = false }: DashboardProps) {
-  const pathname = usePathname()
+export default function DashboardStudio({ initialUser, initialDeck, initialSlug, initialViews = [], initialViewCount = 0, initialInquiries = [], initialPlan = null, purchasePlan, purchaseComplete = false }: DashboardProps) {
+  const router = useRouter()
   const [deck, setDeck] = useState<Deck>(() => ({ ...starterDeck, ...initialDeck, pages: initialDeck ? initialDeck.pages ?? [] : starterDeck.pages }))
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [photoMessage, setPhotoMessage] = useState('')
   const [photoDragging, setPhotoDragging] = useState(false)
   const [activeTab, setActiveTab] = useState<'edit' | 'share'>('edit')
-  const { user: authUser, initialized: authInitialized, refresh: refreshAuth, broadcastChange } = useAuth()
+  const { user: authUser, initialized: authInitialized, signIn: signInLocally, signUp: signUpLocally, signOut: signOutLocally } = useAuth()
   const user = authInitialized ? authUser : initialUser ?? null
   const { data: entitlement } = useSWR(user ? '/api/billing/entitlement' : null, fetchEntitlement, {
     refreshInterval: (current) => purchaseComplete && !current?.plan ? 2500 : 0,
@@ -102,8 +102,8 @@ export default function DashboardStudio({ initialUser, initialAuthOpen = false, 
   const [savedViewCount, setSavedViewCount] = useState(initialViewCount)
   const [savedInquiries, setSavedInquiries] = useState(initialInquiries)
 
-  const [authOpen, setAuthOpen] = useState(initialAuthOpen)
-  const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>(initialAuthMode)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
   const [authError, setAuthError] = useState('')
   const [authMessage, setAuthMessage] = useState('')
   const [email, setEmail] = useState('')
@@ -178,29 +178,12 @@ export default function DashboardStudio({ initialUser, initialAuthOpen = false, 
     setAuthMessage('')
 
     try {
-      const response = await fetch(`/api/auth/${authMode === 'sign-up' ? 'signup' : 'login'}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
-      })
-      const result = await response.json().catch(() => ({})) as { error?: string }
-      if (!response.ok) {
-        setAuthError(result.error || 'We could not complete sign-in. Please try again.')
-        return
-      }
-      if (authMode === 'sign-up') {
-        setPassword('')
-        setConfirmPassword('')
-        setAuthMode('sign-in')
-        setAuthMessage('Your account is ready. Sign in with your new password.')
-        return
-      }
-      await refreshAuth()
-      broadcastChange()
+      if (authMode === 'sign-up') await signUpLocally(email, password)
+      else await signInLocally(email, password)
       setPassword('')
       setConfirmPassword('')
       setAuthOpen(false)
-      setStatus('Signed in successfully.')
+      setStatus(authMode === 'sign-up' ? 'Your browser account is ready.' : 'Signed in successfully.')
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'The request could not be completed.')
     } finally {
@@ -253,13 +236,6 @@ export default function DashboardStudio({ initialUser, initialAuthOpen = false, 
     setAuthMessage('')
     setAuthOpen(true)
   }
-
-  useEffect(() => {
-    if (pathname === '/login') {
-      setAuthMode('sign-in')
-      setAuthOpen(true)
-    }
-  }, [pathname])
 
   const closeAuth = () => {
     setAuthOpen(false)
@@ -398,15 +374,9 @@ export default function DashboardStudio({ initialUser, initialAuthOpen = false, 
     setActiveTab((current) => current === 'edit' ? 'share' : 'edit')
   }
   const signOut = async () => {
-    const response = await fetch('/api/auth/logout', { method: 'POST' })
-    if (!response.ok) {
-      setStatus('We could not sign you out. Please try again.')
-      return
-    }
-    await refreshAuth()
-    broadcastChange()
+    await signOutLocally()
     setSavedSlug('')
-    setStatus('Demo mode is ready whenever you are.')
+    router.replace('/')
   }
   const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/deck/${savedSlug || 'sofia-laurent'}` : `/deck/${savedSlug || 'sofia-laurent'}`
   const copyLink = async () => { await navigator.clipboard.writeText(shareUrl); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }

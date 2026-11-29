@@ -485,3 +485,142 @@
   background: transparent;
   color: #77726b;
 }
+
+.local-auth-page {
+  min-height: 100vh;
+  padding: 0 24px 60px;
+  background: #faf8f5;
+}
+
+.local-auth-header {
+  width: min(1120px, 100%);
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto;
+  border-bottom: 1px solid #e6e2da;
+}
+
+.local-auth-home {
+  color: #706b64;
+  font-size: 12px;
+}
+
+.local-auth-card {
+  width: min(460px, 100%);
+  margin: clamp(36px, 8vh, 82px) auto 0;
+  padding: clamp(24px, 6vw, 46px);
+  border: 1px solid #e6e2da;
+  background: #fffdf9;
+  box-shadow: 0 22px 70px rgba(52, 43, 25, .07);
+}
+
+.local-auth-card h1 {
+  margin: 12px 0 8px;
+  font: 500 clamp(28px, 7vw, 36px)/1.15 'Playfair Display', serif;
+  letter-spacing: -.6px;
+}
+
+.local-auth-description {
+  margin: 0;
+  color: #706b64;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.local-auth-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.local-auth-form label {
+  display: grid;
+  gap: 8px;
+  color: #514d46;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.local-auth-form input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #ded9cf;
+  border-radius: 2px;
+  padding: 0 12px;
+  background: #fff;
+  color: #171614;
+  font: inherit;
+}
+
+.local-auth-form input:focus-visible {
+  outline: 2px solid #c89b3c;
+  outline-offset: 2px;
+}
+
+.local-auth-form label small {
+  color: #827e76;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.local-auth-submit {
+  min-height: 48px;
+  margin-top: 2px;
+}
+
+.local-auth-submit:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.local-auth-error {
+  margin: 0;
+  color: #a33f36;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.local-auth-switch {
+  margin: 22px 0 0;
+  color: #706b64;
+  font-size: 12px;
+  text-align: center;
+}
+
+.local-auth-switch a {
+  color: #171614;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.local-auth-notice {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid #eee9e1;
+  color: #827e76;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-gate-status {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: #faf8f5;
+  color: #706b64;
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .local-auth-page {
+    padding-inline: 18px;
+  }
+
+  .local-auth-header {
+    min-height: 64px;
+  }
+}
