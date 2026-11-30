@@ -8,8 +8,12 @@ export default async function DeckPage({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   if (slug === 'sofia-laurent') return <PublicDeck deck={demoDeck} demo />
 
-  const result = await dbQuery<{ id: string; content: Record<string, unknown> }>(
-    'select id, content from public.vibedeck_decks where slug = $1 and published = true limit 1',
+  const result = await dbQuery<{ id: string; content: Record<string, unknown>; owner_plan: string }>(
+    `select d.id, d.content, u.plan as owner_plan
+     from public.vibedeck_decks as d
+     join public.vibedeck_users as u on u.id = d.user_id
+     where d.slug = $1 and d.published = true
+     limit 1`,
     [slug],
   )
   const saved = result.rows[0]
@@ -22,5 +26,12 @@ export default async function DeckPage({ params }: { params: Promise<{ slug: str
     packages: Array.isArray(content.packages) ? content.packages as string[] : String(content.packages ?? demoDeck.packages[0]),
     brands: Array.isArray(content.brands) ? content.brands.filter((brand): brand is string => typeof brand === 'string') : [],
     featuredContent: Array.isArray(content.featuredContent) ? content.featuredContent.filter((item): item is { title: string; platform: string; views: string; coverUrl: string; url: string } => Boolean(item && typeof item === 'object')) : [],
-  } as typeof demoDeck} deckId={saved.id} />
+    pages: Array.isArray(content.pages) ? content.pages.filter((page): page is Record<string, unknown> => Boolean(page && typeof page === 'object' && !Array.isArray(page))).map((page, index) => ({
+      id: typeof page.id === 'string' ? page.id.slice(0, 120) : `page-${index + 1}`,
+      title: typeof page.title === 'string' ? page.title.slice(0, 80) : `Page ${index + 1}`,
+      content: typeof page.content === 'string' ? page.content.slice(0, 3000) : '',
+      template: ['cover', 'editors-note', 'lookbook', 'feature', 'back-cover'].includes(String(page.template)) ? page.template : undefined,
+      imageUrl: typeof page.imageUrl === 'string' ? page.imageUrl.slice(0, 1200) : undefined,
+    })) : [],
+  } as typeof demoDeck} deckId={saved.id} ownerPlan={saved.owner_plan} />
 }

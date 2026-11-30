@@ -2,10 +2,11 @@ import { Analytics } from '@vercel/analytics/next'
 import { AuthProvider } from '@/components/auth-provider'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import './magazine.css'
 
 export const metadata: Metadata = {
   title: 'VibeDeck — Your work, in its best light',
-  description: 'Create an interactive creator media kit, share one polished link, and know when brands open it.',
+  description: 'Create interactive creator media kits and digital magazines, share one polished link, and know when brands open it.',
   generator: 'v0.app',
   icons: {
     icon: [
