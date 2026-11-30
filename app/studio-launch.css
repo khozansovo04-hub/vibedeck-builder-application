@@ -215,11 +215,161 @@
 
 .pro-unlock-panel {
   position: relative;
-  width: min(510px, calc(100vw - 32px));
-  padding: clamp(28px, 6vw, 52px);
+  width: min(940px, calc(100vw - 32px));
+  max-height: min(92vh, 820px);
+  overflow-y: auto;
+  padding: clamp(28px, 5vw, 48px);
   border: 1px solid #c7a96e;
   background: #faf8f3;
   box-shadow: 0 28px 90px rgba(20, 17, 12, .22);
+}
+
+.billing-plans-panel > h2 {
+  margin-bottom: 10px;
+}
+
+.billing-plans-panel > p {
+  max-width: 560px;
+}
+
+.billing-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.billing-plan-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 17px 17px;
+  border: 1px solid #e3ddd2;
+  background: #fffefa;
+}
+
+.billing-plan-featured {
+  border-color: #b99a64;
+  background: #f5f0e7;
+  box-shadow: 0 8px 24px rgba(80, 60, 26, .08);
+}
+
+.billing-plan-current {
+  outline: 2px solid #9a7a3c;
+  outline-offset: -2px;
+}
+
+.billing-plan-label {
+  color: #8c744d;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.billing-plan-card h3 {
+  margin: 12px 0 8px;
+  color: #211d17;
+  font: 500 24px/1.1 'Playfair Display', serif;
+}
+
+.billing-plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.billing-plan-price strong {
+  color: #211d17;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -.05em;
+}
+
+.billing-plan-price span,
+.billing-plan-card > p {
+  color: #777168;
+  font-size: 10px;
+}
+
+.billing-plan-card > p {
+  min-height: 34px;
+  margin: 8px 0 15px;
+  line-height: 1.55;
+}
+
+.billing-plan-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid #211d17;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s, color .2s, opacity .2s;
+}
+
+.billing-plan-button-primary {
+  background: #211d17;
+  color: #fffefa;
+}
+
+.billing-plan-button-secondary {
+  background: transparent;
+  color: #211d17;
+}
+
+.billing-plan-button:not(:disabled):hover {
+  border-color: #b99a64;
+  background: #b99a64;
+  color: #211d17;
+}
+
+.billing-plan-button:disabled {
+  border-color: #ddd7cd;
+  background: #f1eee8;
+  color: #79746c;
+  cursor: default;
+}
+
+.billing-plan-card ul {
+  display: grid;
+  gap: 9px;
+  margin: 17px 0 0;
+  padding: 15px 0 0;
+  border-top: 1px solid #e8e2d8;
+  list-style: none;
+  color: #49443c;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.billing-plan-card li::before {
+  content: '✓';
+  margin-right: 7px;
+  color: #92713d;
+  font-weight: 700;
+}
+
+.billing-plan-button:focus-visible,
+.pro-unlock-close:focus-visible {
+  outline: 2px solid #8d6c36;
+  outline-offset: 3px;
+}
+
+@media (max-width: 740px) {
+  .billing-plans-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .billing-plan-card > p {
+    min-height: 0;
+  }
 }
 
 .pro-unlock-panel::before {

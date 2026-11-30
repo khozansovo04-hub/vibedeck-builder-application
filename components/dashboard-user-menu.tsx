@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ChevronDown, LogOut, Trash2, UserRound } from 'lucide-react'
 import { useAuth } from '@/components/auth-provider'
 
-export default function DashboardUserMenu() {
+export default function DashboardUserMenu({ onUpgrade }: { onUpgrade: () => void }) {
   const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -80,6 +80,7 @@ export default function DashboardUserMenu() {
     </button>
     {menuOpen && <div className="dashboard-user-dropdown" role="menu" aria-label="Account menu">
       <p className="dashboard-user-dropdown-email">Signed in as <strong>{user.email}</strong></p>
+      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onUpgrade() }}><UserRound size={14} aria-hidden="true" /> Billing &amp; plans</button>
       <button type="button" role="menuitem" onClick={() => void handleSignOut()} disabled={busy}><LogOut size={14} aria-hidden="true" /> Sign out</button>
       <button type="button" role="menuitem" className="dashboard-user-delete" onClick={() => { setMenuOpen(false); setDeleteOpen(true); setError('') }}><Trash2 size={14} aria-hidden="true" /> Delete account</button>
     </div>}
