@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { dbQuery } from '@/lib/db'
 import { getSessionUser, isSameOriginRequest } from '@/lib/auth/session'
+import { pageLimitForPlan } from '@/lib/magazine'
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Request rejected.' }, { status: 403 })
@@ -25,6 +26,16 @@ export async function POST(request: Request) {
     }
     if (!body.content || typeof body.content !== 'object' || Array.isArray(body.content)) {
       return NextResponse.json({ error: 'The deck content is invalid.' }, { status: 400 })
+    }
+    const content = body.content as Record<string, unknown>
+    if (content.format === 'magazine') {
+      if (!Array.isArray(content.pages) || content.pages.length < 1) {
+        return NextResponse.json({ error: 'A digital magazine needs at least one page.' }, { status: 400 })
+      }
+      const pageLimit = pageLimitForPlan(user.plan)
+      if (content.pages.length > pageLimit) {
+        return NextResponse.json({ error: `Your current plan supports up to ${pageLimit} magazine pages.`, reason: 'page-limit', pageLimit }, { status: 403 })
+      }
     }
 
     const result = await dbQuery<{ slug: string }>(
