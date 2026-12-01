@@ -15,9 +15,10 @@ type Props = {
   onUpdateBlock: (pageId: string, block: MagazineBlock) => void
   onRemoveBlock: (pageId: string, blockId: string) => void
   onChooseImage: (pageId: string, blockId?: string) => void
+  onAddImage: (pageId: string) => void
 }
 
-export default function MagazineEditor({ pages, limit, plan, onAdd, onUpdate, onMove, onRemove, onAddBlock, onUpdateBlock, onRemoveBlock, onChooseImage }: Props) {
+export default function MagazineEditor({ pages, limit, plan, onAdd, onUpdate, onMove, onRemove, onAddBlock, onUpdateBlock, onRemoveBlock, onChooseImage, onAddImage }: Props) {
   const nextTier = limit < 20 ? 'Upgrade for up to 20 pages' : limit < 50 ? 'Upgrade for up to 50 pages' : 'Maximum plan limit'
   const isAgency = plan === 'agency'
   const hasVideo = plan === 'pro' || isAgency
@@ -29,7 +30,7 @@ export default function MagazineEditor({ pages, limit, plan, onAdd, onUpdate, on
       <label>Page layout<select value={page.template ?? (index === 0 ? 'cover' : index === pages.length - 1 ? 'back-cover' : 'feature')} onChange={event => onUpdate(page.id, 'template', event.target.value)}>{MAGAZINE_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.label}</option>)}</select></label>
       <label>Page title<input maxLength={80} value={page.title} onChange={event => onUpdate(page.id, 'title', event.target.value)}/></label>
       <label>Story / captions<textarea maxLength={3000} value={page.content} onChange={event => onUpdate(page.id, 'content', event.target.value)}/></label>
-      <div className="magazine-image-field"><span>Page artwork</span><button type="button" onClick={() => onChooseImage(page.id)}><ImagePlus/>{page.imageUrl ? 'Replace page image' : 'Add page image'}</button>{page.imageUrl && <img src={page.imageUrl} alt="Selected page artwork"/>}</div>
+      <div className="magazine-image-field"><span>Page artwork</span><button type="button" onClick={() => onChooseImage(page.id)}><ImagePlus/>{page.imageUrl ? 'Replace page image' : 'Add page image'}</button>{page.imageUrl && <img src={page.imageUrl} alt="Selected page artwork"/>}<button type="button" onClick={() => onAddImage(page.id)}><ImagePlus/>Add canvas image</button></div>
       <div className="magazine-block-tools"><span>ADD A RICH ELEMENT</span><div><button type="button" onClick={() => onAddBlock(page.id, 'quote')}><Quote/>Pull quote</button><button type="button" onClick={() => onAddBlock(page.id, 'logos')}><PanelsTopLeft/>Logo grid</button><button type="button" onClick={() => onAddBlock(page.id, 'video')}><Video/>Video</button><button type="button" onClick={() => onAddBlock(page.id, 'product')}><ShoppingBag/>Product</button></div></div>
       {(page.blocks ?? []).map(block => <fieldset className="magazine-rich-block" key={block.id}><legend>{block.type === 'quote' ? 'Pull Quote' : block.type === 'logos' ? 'Brand Partner Logos' : block.type === 'video' ? `${block.provider} Embed` : 'Shoppable Product'}</legend>
         {block.type === 'quote' && <><label>Quote<textarea maxLength={500} value={block.quote} onChange={event => onUpdateBlock(page.id, { ...block, quote: event.target.value })}/></label><label>Attribution<input maxLength={100} value={block.attribution} onChange={event => onUpdateBlock(page.id, { ...block, attribution: event.target.value })}/></label></>}

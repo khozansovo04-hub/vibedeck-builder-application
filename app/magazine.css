@@ -599,6 +599,63 @@
 .featured-cover-picker img { grid-column: 1 / -1; width: 100%; max-height: 120px; object-fit: cover; }
 .public-extra-pages article > img, .dashboard-preview-pages article > img { display: block; width: 100%; max-height: 380px; margin: 14px 0; object-fit: cover; }
 
+.magazine-canvas-page, .magazine-layout-page { display: block; min-height: 100%; padding: 0; isolation: isolate; }
+.magazine-canvas-page { touch-action: none; }
+.magazine-layout-page > .magazine-layout-title, .magazine-layout-content, .magazine-layout-block, .magazine-layout-image, .magazine-layout-background, .magazine-layout-text { position: absolute; }
+.magazine-layout-text { z-index: 5; overflow: auto; color: #615a4e; font-size: clamp(11px, 1.3vw, 15px); line-height: 1.6; white-space: pre-wrap; }
+.magazine-template-cover .magazine-layout-text, .magazine-template-back-cover .magazine-layout-text { color: #e1d7c5; }
+.magazine-layout-page > .magazine-layout-title { z-index: 3; overflow-wrap: anywhere; margin: 0; font: 500 clamp(27px, 4.4vw, 62px)/1.04 'Playfair Display', Georgia, serif; letter-spacing: -.035em; }
+.magazine-layout-page .magazine-layout-content { z-index: 2; overflow: hidden; }
+.magazine-layout-content p { max-width: none; margin: 0 0 8px; white-space: pre-wrap; }
+.magazine-layout-block { z-index: 4; overflow: auto; }
+.magazine-layout-image { z-index: 4; overflow: hidden; background: #eee8dd; }
+.magazine-layout-image img, .magazine-layout-background img { object-fit: cover; }
+.magazine-layout-image.radius-rounded { border-radius: 18px; }
+.magazine-layout-image.radius-circle { border-radius: 50%; }
+.magazine-layout-background { z-index: 1; overflow: hidden; opacity: .36; }
+.magazine-layout-page .magazine-viral-footer { position: absolute; z-index: 5; right: 18px; bottom: 16px; left: 18px; width: max-content; margin: 0; }
+.magazine-template-cover .magazine-layout-title, .magazine-template-back-cover .magazine-layout-title { color: #fbf5e9; }
+.magazine-template-cover .magazine-layout-content p, .magazine-template-back-cover .magazine-layout-content p { color: #e1d7c5; }
+.magazine-canvas-page .magazine-canvas-toolbar { position: absolute; z-index: 100; top: 10px; right: 10px; left: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.magazine-canvas-toolbar > span { margin-right: auto; color: #9d885f; font: 8px 'Geist Mono', monospace; letter-spacing: .12em; }
+.magazine-canvas-toolbar button, .magazine-canvas-actions button, .magazine-canvas-actions select { display: inline-flex; min-height: 27px; align-items: center; justify-content: center; gap: 5px; padding: 0 7px; border: 1px solid #d9ceb9; background: #fffdf0f2; color: #2e281f; font: 8px 'Geist', sans-serif; cursor: pointer; }
+.magazine-canvas-toolbar button svg, .magazine-canvas-actions button svg { width: 12px; height: 12px; }
+.magazine-canvas-item { position: absolute; min-width: 30px; min-height: 24px; overflow: visible; border: 1px solid transparent; touch-action: none; }
+.magazine-canvas-item:hover, .magazine-canvas-item.is-selected { outline: 1px solid #b18a4b; outline-offset: 1px; }
+.magazine-canvas-item.is-background { overflow: hidden; opacity: .52; }
+.magazine-canvas-item.is-background img { object-fit: cover; }
+.magazine-canvas-drag { position: absolute; z-index: 6; top: -17px; left: 0; display: none; padding: 2px 7px; border: 0; background: #302a21; color: #fffaf0; font: 8px 'Geist', sans-serif; cursor: grab; }
+.magazine-canvas-item:hover .magazine-canvas-drag, .magazine-canvas-item.is-selected .magazine-canvas-drag { display: block; }
+.magazine-canvas-actions { position: absolute; z-index: 8; top: -48px; right: 0; display: flex; align-items: center; gap: 3px; max-width: min(96vw, 460px); padding: 3px; border: 1px solid #d9ceb9; background: #fffdf5; box-shadow: 0 4px 16px #21190e1c; }
+.magazine-canvas-actions button[aria-label="Delete item"] { color: #a4483b; }
+.magazine-canvas-text { display: block; width: 100%; height: 100%; min-height: 24px; padding: 4px; border: 1px solid transparent; outline: none; resize: none; overflow: auto; background: transparent; color: inherit; font: 400 14px/1.55 'Geist', sans-serif; letter-spacing: normal; text-transform: none; }
+.magazine-canvas-text:hover, .magazine-canvas-text:focus { border-color: #b18a4b66; background: #fffdf21c; }
+.magazine-canvas-text::placeholder { color: currentColor; opacity: .5; }
+.magazine-canvas-title { font: 500 clamp(27px, 4.4vw, 62px)/1.04 'Playfair Display', Georgia, serif; letter-spacing: -.035em; }
+.magazine-template-cover .magazine-canvas-text, .magazine-template-back-cover .magazine-canvas-text { color: #fbf5e9; }
+.magazine-canvas-rich { display: flex; width: 100%; height: 100%; flex-direction: column; gap: 5px; overflow: auto; padding: 8px; border-left: 2px solid #b18a4b; background: #fffdf9e8; color: #352d21; }
+.magazine-canvas-rich input { width: 100%; min-height: 22px; padding: 3px; border: 1px solid transparent; background: transparent; color: inherit; font: 11px 'Geist', sans-serif; }
+.magazine-canvas-rich input:focus { border-color: #b18a4b; outline: none; }
+.magazine-canvas-rich > img { width: 45px; height: 45px; object-fit: cover; }
+.magazine-canvas-image-frame { position: relative; width: 100%; height: 100%; overflow: hidden; background: #e9e1d2; }
+.magazine-canvas-image-frame img { object-fit: cover; }
+.magazine-canvas-image-frame.radius-rounded { border-radius: 18px; }
+.magazine-canvas-image-frame.radius-circle { border-radius: 50%; }
+.magazine-canvas-resize { position: absolute; z-index: 10; width: 11px; height: 11px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #a27b3e; box-shadow: 0 0 0 1px #765b30; touch-action: none; }
+.magazine-canvas-resize.handle-n { top: -6px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+.magazine-canvas-resize.handle-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.magazine-canvas-resize.handle-e { top: 50%; right: -6px; transform: translateY(-50%); cursor: ew-resize; }
+.magazine-canvas-resize.handle-se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.magazine-canvas-resize.handle-s { bottom: -6px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+.magazine-canvas-resize.handle-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.magazine-canvas-resize.handle-w { top: 50%; left: -6px; transform: translateY(-50%); cursor: ew-resize; }
+.magazine-canvas-resize.handle-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.magazine-canvas-guide { position: absolute; z-index: 90; pointer-events: none; }
+.magazine-canvas-guide-x { top: 0; bottom: 0; border-left: 1px dashed #a27b3e; }
+.magazine-canvas-guide-y { right: 0; left: 0; border-top: 1px dashed #a27b3e; }
+.magazine-canvas-background-action { position: absolute; z-index: 4; inset: auto 8px 8px; width: calc(100% - 16px); padding: 5px; border: 0; background: #211d17d9; color: white; font-size: 8px; cursor: pointer; }
+.magazine-canvas-page-number { position: absolute; z-index: 70; right: 12px; bottom: 10px; color: #98876b; font: 9px 'Geist Mono', monospace; pointer-events: none; }
+
 @media (max-width: 720px) {
   .magazine-reader-controls { flex-wrap: wrap; gap: 10px; }
   .magazine-reader-controls span { min-width: 95px; }

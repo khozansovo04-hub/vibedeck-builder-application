@@ -13,6 +13,9 @@ export type MagazineBlock =
   | { id: string; type: 'video'; url: string; provider: 'youtube' | 'tiktok' | 'instagram' }
   | { id: string; type: 'product'; imageUrl: string; name: string; price: string; buyUrl: string }
   | { id: string; type: 'logos'; brands: string[] }
+export type MagazineLayout = { x: number; y: number; width: number; height: number; z: number }
+export type MagazineCanvasImage = { id: string; url: string; alt: string; radius?: 'sharp' | 'rounded' | 'circle' }
+export type MagazineCanvasText = { id: string; text: string }
 export type MagazinePage = {
   id: string
   title: string
@@ -20,6 +23,9 @@ export type MagazinePage = {
   template?: MagazineTemplate
   imageUrl?: string
   blocks?: MagazineBlock[]
+  layout?: Record<string, MagazineLayout>
+  canvasImages?: MagazineCanvasImage[]
+  canvasTexts?: MagazineCanvasText[]
 }
 
 export function pageLimitForPlan(plan?: string | null) {

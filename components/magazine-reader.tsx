@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Columns2 } from 'lucide-react'
 import { magazineTemplateFor, type MagazineBlock, type MagazinePage } from '@/lib/magazine'
+import MagazineCanvasEditor from '@/components/magazine-canvas-editor'
 
 type ViewMode = 'single' | 'spread'
 function safeImageUrl(value?: string) {
@@ -18,7 +19,7 @@ function safeEmbedUrl(block: Extract<MagazineBlock, { type: 'video' }>) {
   } catch { return '' }
 }
 export function MagazineBlockView({ block }: { block: MagazineBlock }) {
-  if (block.type === 'quote') return <blockquote className="magazine-pull-quote"><p>“{block.quote}”</p>{block.attribution && <cite>{block.attribution}</cite>}</blockquote>
+  if (block.type === 'quote') return block.quote.trim() || block.attribution.trim() ? <blockquote className="magazine-pull-quote"><p>{block.quote.trim() ? `“${block.quote}”` : ''}</p>{block.attribution && <cite>{block.attribution}</cite>}</blockquote> : null
   if (block.type === 'video') {
     const embedUrl = safeEmbedUrl(block)
     return embedUrl ? <div className={`magazine-video magazine-video-${block.provider}`}><iframe src={embedUrl} title={`${block.provider} video`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/></div> : null
@@ -26,11 +27,27 @@ export function MagazineBlockView({ block }: { block: MagazineBlock }) {
   if (block.type === 'product') return <article className="magazine-product-card">{safeImageUrl(block.imageUrl) && <div className="magazine-product-image"><Image src={block.imageUrl} alt={block.name || 'Featured product'} fill sizes="(max-width:720px) 70vw, 280px" unoptimized/></div>}<div><span>THE EDIT</span><h3>{block.name || 'Featured piece'}</h3><p>{block.price}</p>{safeImageUrl(block.buyUrl) && <a href={safeImageUrl(block.buyUrl)} target="_blank" rel="noreferrer">Buy Now <ArrowRight/></a>}</div></article>
   return <div className="magazine-logo-grid" aria-label="Brand partners">{block.brands.filter(Boolean).map((brand, index) => <span key={`${brand}-${index}`}>{brand}</span>)}</div>
 }
-function MagazinePageView({ page, index, total, isFree }: { page?: MagazinePage; index: number; total: number; isFree: boolean }) {
+function MagazinePageView({ page, index, total, isFree, editable, onPageChange, onAddImage, onDeleteBlock }: { page?: MagazinePage; index: number; total: number; isFree: boolean; editable?: boolean; onPageChange?: (page: MagazinePage) => void; onAddImage?: (pageId: string, imageId?: string) => void; onDeleteBlock?: (pageId: string, blockId: string) => void }) {
   if (!page) return <article className="magazine-page magazine-page-empty" aria-hidden="true"/>
+  if (editable && onPageChange && onAddImage && onDeleteBlock) return <MagazineCanvasEditor page={page} index={index} total={total} onChange={onPageChange} onAddImage={imageId => onAddImage(page.id, imageId)} onDeleteBlock={blockId => onDeleteBlock(page.id, blockId)}/>
   const template = magazineTemplateFor(page, index, total)
   const image = safeImageUrl(page.imageUrl)
   const lines = page.content.split('\n').map(line => line.trim()).filter(Boolean)
+  const blocks = page.blocks ?? []
+  if (page.layout || page.canvasImages?.length || page.canvasTexts?.length) {
+    const defaults = { title: { x: 8, y: 19, width: 68, height: 17, z: 3 }, content: { x: 8, y: 40, width: 58, height: 34, z: 2 }, background: { x: 0, y: 0, width: 100, height: 100, z: 0 }, block: { x: 54, y: 42, width: 38, height: 20, z: 4 }, image: { x: 60, y: 18, width: 30, height: 54, z: 4 }, text: { x: 20, y: 26, width: 42, height: 16, z: 5 } }
+    const styleFor = (id: string, type: keyof typeof defaults, fallback?: typeof defaults[keyof typeof defaults]) => { const layout = { ...(fallback ?? defaults[type]), ...(page.layout?.[id] ?? {}) }; return { left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.width}%`, height: `${layout.height}%`, zIndex: layout.z } }
+    return <article className={`magazine-page magazine-template-${template} magazine-layout-page`}>
+      {image && <div className="magazine-layout-background" style={styleFor('background', 'background')}><Image src={image} alt={`${page.title || `Page ${index + 1}`} artwork`} fill sizes="100vw" unoptimized/></div>}
+      {page.title && <h2 className="magazine-layout-title" style={styleFor('title', 'title')}>{page.title}</h2>}
+      {page.content && <div className="magazine-layout-content" style={styleFor('content', 'content')}>{lines.map((line, lineIndex) => <p key={`${line}-${lineIndex}`}>{line}</p>)}</div>}
+      {page.canvasTexts?.map(text => <div key={text.id} className="magazine-layout-text" style={styleFor(text.id, 'text')}>{text.text}</div>)}
+      {blocks.map((block, blockIndex) => <div key={block.id} className="magazine-layout-block" style={styleFor(block.id, 'block', { ...defaults.block, x: blockIndex % 2 ? 54 : 10, y: 60 + Math.floor(blockIndex / 2) * 18, width: 38, height: 18, z: 4 + blockIndex })}><MagazineBlockView block={block}/></div>)}
+      {page.canvasImages?.map((canvasImage, imageIndex) => <div key={canvasImage.id} className={`magazine-layout-image radius-${canvasImage.radius ?? 'sharp'}`} style={styleFor(canvasImage.id, 'image', { ...defaults.image, x: imageIndex % 2 ? 12 : 60, y: 18 + Math.floor(imageIndex / 2) * 12, z: 4 + imageIndex })}><Image src={canvasImage.url} alt={canvasImage.alt || 'Magazine image'} fill sizes="40vw" unoptimized/></div>)}
+      {(template === 'back-cover' || index === total - 1) && isFree && <a className="magazine-viral-footer" href="/" target="_blank" rel="noreferrer">Published with VibeDeck — Create your interactive magazine or media kit in 60s →</a>}
+      <span className="magazine-page-number">{String(index + 1).padStart(2, '0')}</span>
+    </article>
+  }
   return <article className={`magazine-page magazine-template-${template}`}>
     <span className="magazine-page-number">{String(index + 1).padStart(2, '0')}</span>
     {image && <div className="magazine-page-image"><Image src={image} alt={`${page.title || `Page ${index + 1}`} artwork`} fill sizes="(max-width: 720px) 88vw, 42vw" unoptimized/></div>}
@@ -47,7 +64,7 @@ function MagazinePageView({ page, index, total, isFree }: { page?: MagazinePage;
   </article>
 }
 
-export default function MagazineReader({ pages, isFree = true, previewMode }: { pages: MagazinePage[]; isFree?: boolean; previewMode?: 'desktop' | 'mobile' }) {
+export default function MagazineReader({ pages, isFree = true, previewMode, editable = false, onPageChange, onAddImage, onDeleteBlock }: { pages: MagazinePage[]; isFree?: boolean; previewMode?: 'desktop' | 'mobile'; editable?: boolean; onPageChange?: (page: MagazinePage) => void; onAddImage?: (pageId: string, imageId?: string) => void; onDeleteBlock?: (pageId: string, blockId: string) => void }) {
   const [pageIndex, setPageIndex] = useState(0)
   const [mobile, setMobile] = useState(previewMode === 'mobile')
   const [viewMode, setViewMode] = useState<ViewMode>('single')
@@ -99,7 +116,7 @@ export default function MagazineReader({ pages, isFree = true, previewMode }: { 
   return <section className={`magazine-reader ${mobile ? 'magazine-reader-mobile' : ''} ${previewMode === 'desktop' ? 'magazine-reader-desktop' : ''} ${spread ? 'magazine-reader-spread' : 'magazine-reader-single'}`} aria-label="Interactive digital magazine">
     <div className="magazine-book" role="region" aria-label="Magazine pages. Use the arrow keys or navigation buttons to turn pages." tabIndex={0} onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="magazine-spread" aria-live="polite">
-        {Array.from({ length: visiblePageCount }, (_, offset) => <MagazinePageView key={pages[currentIndex + offset]?.id ?? offset} page={pages[currentIndex + offset]} index={currentIndex + offset} total={pages.length} isFree={isFree}/>)}
+        {Array.from({ length: visiblePageCount }, (_, offset) => <MagazinePageView key={pages[currentIndex + offset]?.id ?? offset} page={pages[currentIndex + offset]} index={currentIndex + offset} total={pages.length} isFree={isFree} editable={editable} onPageChange={onPageChange} onAddImage={onAddImage} onDeleteBlock={onDeleteBlock}/>)}
       </div>
       {turning && <div className={`magazine-turn-sheet magazine-turn-${turning} ${mobile ? 'magazine-turn-mobile' : ''}`}><div className="magazine-turn-face magazine-turn-front"><MagazinePageView page={pages[currentOverlayIndex]} index={currentOverlayIndex} total={pages.length} isFree={isFree}/></div><div className="magazine-turn-face magazine-turn-back"><MagazinePageView page={pages[nextOverlayIndex]} index={nextOverlayIndex} total={pages.length} isFree={isFree}/></div></div>}
     </div>
