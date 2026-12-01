@@ -16,6 +16,7 @@ export type MagazineBlock =
 export type MagazineLayout = { x: number; y: number; width: number; height: number; z: number }
 export type MagazineCanvasImage = { id: string; url: string; alt: string; radius?: 'sharp' | 'rounded' | 'circle' }
 export type MagazineCanvasText = { id: string; text: string }
+export type MediaKitCanvasImage = { id: string; url: string; alt: string; radius?: 'sharp' | 'rounded' | 'circle' }
 export type MagazinePage = {
   id: string
   title: string
