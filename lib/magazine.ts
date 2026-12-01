@@ -8,12 +8,18 @@ export const MAGAZINE_TEMPLATES = [
 
 export type MagazineTemplate = (typeof MAGAZINE_TEMPLATES)[number]['id']
 export type DeckFormat = 'media-kit' | 'magazine'
+export type MagazineBlock =
+  | { id: string; type: 'quote'; quote: string; attribution: string }
+  | { id: string; type: 'video'; url: string; provider: 'youtube' | 'tiktok' | 'instagram' }
+  | { id: string; type: 'product'; imageUrl: string; name: string; price: string; buyUrl: string }
+  | { id: string; type: 'logos'; brands: string[] }
 export type MagazinePage = {
   id: string
   title: string
   content: string
   template?: MagazineTemplate
   imageUrl?: string
+  blocks?: MagazineBlock[]
 }
 
 export function pageLimitForPlan(plan?: string | null) {
