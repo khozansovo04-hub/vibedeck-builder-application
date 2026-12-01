@@ -37,6 +37,22 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: `Your current plan supports up to ${pageLimit} magazine pages.`, reason: 'page-limit', pageLimit }, { status: 403 })
       }
     }
+    if (Array.isArray(content.pages)) {
+      for (const page of content.pages) {
+        if (!page || typeof page !== 'object' || Array.isArray(page)) continue
+        const blocks = (page as { blocks?: unknown }).blocks
+        if (!Array.isArray(blocks)) continue
+        if (blocks.length > 20 || blocks.some(block => !block || typeof block !== 'object' || !['quote', 'video', 'product', 'logos'].includes(String((block as { type?: unknown }).type)))) {
+          return NextResponse.json({ error: 'Some page elements are not valid.' }, { status: 400 })
+        }
+        if (user.plan !== 'pro' && user.plan !== 'agency' && blocks.some(block => (block as { type: string }).type === 'video')) {
+          return NextResponse.json({ error: 'Video embeds are included with Creator Pro and Agency.', reason: 'feature-limit', feature: 'video' }, { status: 403 })
+        }
+        if (user.plan !== 'agency' && blocks.some(block => (block as { type: string }).type === 'product')) {
+          return NextResponse.json({ error: 'Shoppable product cards are included with Agency.', reason: 'feature-limit', feature: 'product' }, { status: 403 })
+        }
+      }
+    }
 
     const result = await dbQuery<{ slug: string }>(
       `insert into public.vibedeck_decks (user_id, slug, content, published, updated_at)
