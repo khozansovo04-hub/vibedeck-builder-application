@@ -711,3 +711,90 @@
   .media-picker-content { max-height: calc(92dvh - 140px); padding: 15px; }
   .media-stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 }
+
+.editor-panel.magazine-format .photo-studio { display: none; }
+.deck-preview .magazine-page,
+.deck-preview .magazine-canvas-page {
+  --magazine-ink: var(--deck-ink, #26231e);
+  --magazine-accent: var(--deck-accent, #b99a64);
+  background: var(--deck-bg, #fbf8f2);
+  color: var(--magazine-ink);
+  font-family: inherit;
+}
+.deck-preview .magazine-layout-title,
+.deck-preview .magazine-canvas-title { color: var(--magazine-ink); }
+.deck-preview .magazine-layout-text,
+.deck-preview .magazine-layout-content,
+.deck-preview .magazine-canvas-text,
+.deck-preview .magazine-canvas-rich { color: var(--magazine-ink); }
+.deck-preview .magazine-canvas-text { font-family: inherit; }
+.deck-preview .magazine-template-cover .magazine-layout-title,
+.deck-preview .magazine-template-back-cover .magazine-layout-title,
+.deck-preview .magazine-template-cover .magazine-canvas-text,
+.deck-preview .magazine-template-back-cover .magazine-canvas-text { color: var(--magazine-ink); }
+.deck-preview .magazine-page-copy,
+.deck-preview .magazine-page-copy h2,
+.deck-preview .magazine-page-copy > p { color: var(--magazine-ink); }
+.deck-preview .magazine-kicker,
+.deck-preview .magazine-page-number,
+.deck-preview .magazine-canvas-page-number { color: var(--magazine-accent); }
+.deck-preview .media-kit-canvas { background: var(--deck-bg, #f1ebe0); color: var(--deck-ink, #25221d); }
+.deck-preview .media-kit-canvas .media-kit-name,
+.deck-preview .media-kit-canvas .media-kit-bio,
+.deck-preview .media-kit-canvas .media-kit-tagline,
+.deck-preview .media-kit-canvas .media-kit-section-title,
+.deck-preview .media-kit-canvas .media-kit-niche { color: var(--deck-ink, #25221d); }
+.deck-preview.font-vogue .magazine-page,
+.deck-preview.font-vogue .magazine-canvas-page { font-family: 'Cormorant Garamond', serif; }
+.deck-preview.font-power .magazine-page,
+.deck-preview.font-power .magazine-canvas-page { font-family: 'Montserrat', sans-serif; }
+.deck-preview.font-whisper .magazine-page,
+.deck-preview.font-whisper .magazine-canvas-page { font-family: 'Lora', serif; font-weight: 300; }
+.deck-preview.font-parisian .magazine-page,
+.deck-preview.font-parisian .magazine-canvas-page,
+.deck-preview.font-atelier .magazine-page,
+.deck-preview.font-atelier .magazine-canvas-page { font-family: 'Parisienne', cursive; }
+.deck-preview.font-caps .magazine-page,
+.deck-preview.font-caps .magazine-canvas-page { font-family: 'Montserrat', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.deck-preview.font-mono .magazine-page,
+.deck-preview.font-mono .magazine-canvas-page { font-family: 'Space Mono', monospace; }
+.deck-preview.font-didone .magazine-page,
+.deck-preview.font-didone .magazine-canvas-page { font-family: 'Bodoni Moda', serif; }
+.deck-preview.font-runway .magazine-page,
+.deck-preview.font-runway .magazine-canvas-page { font-family: 'Oswald', sans-serif; }
+.deck-preview.font-humanist .magazine-page,
+.deck-preview.font-humanist .magazine-canvas-page { font-family: 'DM Sans', sans-serif; }
+.deck-preview .media-kit-canvas [class*='media-kit-'] { font-family: inherit; }
+.deck-preview .media-kit-canvas .media-kit-name { color: var(--deck-ink, #25221d); }
+.deck-preview .media-kit-canvas .media-kit-niche,
+.deck-preview .media-kit-canvas .media-kit-section-title { color: var(--deck-accent, #a27b3e); }
+.deck-preview .media-kit-canvas .media-kit-tagline,
+.deck-preview .media-kit-canvas .media-kit-bio { color: var(--deck-muted, #5c554a); }
+.deck-preview[class*='font-'] .magazine-layout-title,
+.deck-preview[class*='font-'] .magazine-canvas-title,
+.deck-preview[class*='font-'] .magazine-page-copy h2 { font-family: inherit; }
+.deck-preview.bold-headings .magazine-layout-title,
+.deck-preview.bold-headings .magazine-canvas-title,
+.deck-preview.bold-headings .magazine-page-copy h2,
+.deck-preview.bold-headings .media-kit-canvas .media-kit-name,
+.deck-preview.bold-headings .media-kit-canvas .media-kit-section-title { font-weight: 700; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-arch { border-radius: 50% 50% 2px 2px; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-pill { border-radius: 999px; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-oval { border-radius: 50%; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-hexagon { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-angled { clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-wave { border-radius: 54% 46% 38% 62% / 36% 40% 60% 64%; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-polaroid { padding: 7px 7px 20px; background: #fff; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-polaroid img { top: 7px !important; left: 7px !important; width: calc(100% - 14px) !important; height: calc(100% - 27px) !important; }
+.media-kit-canvas-item .magazine-canvas-image-frame.photo-frame-banner { border-radius: 0; }
+.deck-preview.font-vogue .media-kit-canvas [class*='media-kit-'] { font-family: 'Cormorant Garamond', serif; }
+.deck-preview.font-power .media-kit-canvas [class*='media-kit-'] { font-family: 'Montserrat', sans-serif; }
+.deck-preview.font-whisper .media-kit-canvas [class*='media-kit-'] { font-family: 'Lora', serif; font-weight: 300; }
+.deck-preview.font-parisian .media-kit-canvas [class*='media-kit-'],
+.deck-preview.font-atelier .media-kit-canvas [class*='media-kit-'] { font-family: 'Parisienne', cursive; }
+.deck-preview.font-caps .media-kit-canvas [class*='media-kit-'] { font-family: 'Montserrat', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.deck-preview.font-mono .media-kit-canvas [class*='media-kit-'] { font-family: 'Space Mono', monospace; }
+.deck-preview.font-didone .media-kit-canvas [class*='media-kit-'] { font-family: 'Bodoni Moda', serif; }
+.deck-preview.font-runway .media-kit-canvas [class*='media-kit-'] { font-family: 'Oswald', sans-serif; }
+.deck-preview.font-humanist .media-kit-canvas [class*='media-kit-'] { font-family: 'DM Sans', sans-serif; }

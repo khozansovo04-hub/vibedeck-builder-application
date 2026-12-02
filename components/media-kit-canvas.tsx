@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Copy, ImagePlus, RotateCcw, Trash2 } from 'lucide-r
 import type { DeckFormat, MagazineLayout, MediaKitCanvasImage, MagazinePage } from '@/lib/magazine'
 import { formatDeckPrice, type DeckCurrency } from '@/lib/currency'
 
-type CanvasDeck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string[] | string; currency?: DeckCurrency; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoFit?: 'face' | 'center' | 'contain'; pillars?: string[]; brands?: string[]; featuredContent?: { title: string; platform: string; views: string; coverUrl: string; url: string }[]; photoUrl?: string; format?: DeckFormat; pages?: MagazinePage[]; canvasLayout?: Record<string, MagazineLayout>; canvasImages?: MediaKitCanvasImage[]; canvasTextValues?: Record<string, string>; canvasTextItems?: { id: string; text: string }[]; canvasBackgroundUrl?: string }
+type CanvasDeck = { name: string; niche: string; bio: string; followers: string; views: string; engagement: string; location: string; packages: string[] | string; currency?: DeckCurrency; photoFrame?: 'arch' | 'circle' | 'rounded' | 'sharp' | 'pill' | 'banner' | 'oval' | 'diamond' | 'hexagon' | 'angled' | 'polaroid' | 'wave'; photoFit?: 'face' | 'center' | 'contain'; pillars?: string[]; brands?: string[]; featuredContent?: { title: string; platform: string; views: string; coverUrl: string; url: string }[]; photoUrl?: string; format?: DeckFormat; pages?: MagazinePage[]; canvasLayout?: Record<string, MagazineLayout>; canvasImages?: MediaKitCanvasImage[]; canvasTextValues?: Record<string, string>; canvasTextItems?: { id: string; text: string }[]; canvasBackgroundUrl?: string; photoSize?: 'mini' | 'compact' | 'medium' | 'standard' | 'large' | 'hero' | 'monumental' | 'full' }
 type CanvasPatch = Partial<Omit<CanvasDeck, 'packages'>> & { packages?: string }
 type Props = {
   deck: CanvasDeck
@@ -18,6 +18,7 @@ type Props = {
 type CanvasItem = { id: string; kind: 'text' | 'stat' | 'image' | 'package' | 'featured'; layout?: MagazineLayout; value?: string; field?: keyof CanvasDeck; label?: string; labelId?: string; image?: MediaKitCanvasImage; featuredIndex?: number; featuredKey?: 'title' | 'platform' | 'views'; packageIndex?: number }
 type DragState = { id: string; mode: 'move' | 'resize'; anchor: string; startX: number; startY: number; rect: DOMRect; layout: MagazineLayout }
 
+const photoSizeScale = { mini: 0.55, compact: 0.72, medium: 0.88, standard: 1, large: 1.15, hero: 1.3, monumental: 1.45, full: 1.65 } as const
 const defaults: Record<string, MagazineLayout> = {
   text: { x: 8, y: 25, width: 42, height: 7, z: 5 },
   niche: { x: 6, y: 6, width: 48, height: 5, z: 4 },
@@ -54,7 +55,7 @@ export default function MediaKitCanvas({ deck, editable = false, previewMode = '
     { id: 'niche', kind: 'text', field: 'niche', value: deck.niche, layout: defaults.niche },
     { id: 'name', kind: 'text', field: 'name', value: deck.name, layout: defaults.name },
     { id: 'tagline', kind: 'text', value: textValue('tagline', 'Thoughtful stories. Real connection.'), layout: defaults.tagline },
-    ...(deck.photoUrl !== '' ? [{ id: 'photo', kind: 'image' as const, image: { id: 'photo', url: deck.photoUrl || '/images/creator-editorial.png', alt: `Portrait of ${deck.name}`, radius: deck.photoFrame === 'circle' ? 'circle' as const : deck.photoFrame === 'sharp' ? 'sharp' as const : 'rounded' as const }, layout: defaults.photo }] : []),
+    ...(deck.photoUrl !== '' ? [{ id: 'photo', kind: 'image' as const, image: { id: 'photo', url: deck.photoUrl || '/images/creator-editorial.png', alt: `Portrait of ${deck.name}`, radius: deck.photoFrame === 'circle' || deck.photoFrame === 'oval' ? 'circle' as const : deck.photoFrame === 'sharp' ? 'sharp' as const : deck.photoFrame === 'rounded' ? 'rounded' as const : 'sharp' as const }, layout: defaults.photo }] : []),
     { id: 'bioHeading', kind: 'text', value: textValue('bioHeading', 'A LITTLE ABOUT ME'), layout: defaults.bioHeading },
     { id: 'bio', kind: 'text', field: 'bio', value: deck.bio, layout: defaults.bio },
     { id: 'statsHeading', kind: 'text', value: textValue('statsHeading', 'AUDIENCE AT A GLANCE'), layout: defaults.statsHeading },
@@ -80,7 +81,16 @@ export default function MediaKitCanvas({ deck, editable = false, previewMode = '
     { id: 'footer', kind: 'text', value: textValue('footer', `PARTNER WITH ${deck.name.split(' ')[0].toUpperCase()}`), layout: defaults.contact },
     ...(deck.canvasTextItems ?? []).map((item, index) => ({ id: item.id, kind: 'text' as const, value: item.text, layout: deck.canvasLayout?.[item.id] ?? { x: 8 + (index % 2) * 42, y: 28 + Math.floor(index / 2) * 8, width: 38, height: 6, z: 8 + index } })),
   ]
-  const itemLayout = (item: CanvasItem) => layoutOf(item, deck.canvasLayout)
+  const itemLayout = (item: CanvasItem) => {
+    const layout = layoutOf(item, deck.canvasLayout)
+    if (item.id !== 'photo') return layout
+    const scale = photoSizeScale[deck.photoSize ?? 'standard']
+    const width = deck.photoFrame === 'banner' ? 100 : Math.min(48, 31 * scale)
+    const height = deck.photoFrame === 'banner' ? 25 : Math.min(60, 26 * scale)
+    if (deck.canvasLayout?.photo) return { ...layout, width, height, ...(deck.photoFrame === 'banner' ? { x: layout.x, y: layout.y } : {}) }
+    if (deck.photoFrame === 'banner') return { ...layout, x: 0, y: 0, width, height }
+    return { ...layout, x: Math.max(0, Math.min(100 - width, layout.x + (layout.width - width) / 2)), y: Math.max(0, Math.min(100 - height, layout.y + (layout.height - height) / 2)), width, height }
+  }
   const update = (patch: CanvasPatch) => onChange?.(patch)
   const setLayout = (id: string, layout: MagazineLayout) => update({ canvasLayout: { ...deck.canvasLayout, [id]: layout } })
   const setText = (item: CanvasItem, value: string) => {
@@ -211,7 +221,7 @@ export default function MediaKitCanvas({ deck, editable = false, previewMode = '
       return <section key={item.id} className={`magazine-canvas-item media-kit-canvas-item media-kit-item-${item.kind} ${active ? 'is-selected' : ''} ${isBackground ? 'is-background' : ''}`} style={styleFor(item)} onClick={() => editable && setSelected(item.id)} onPointerDown={event => { if (!(event.target as HTMLElement).closest('textarea,button,a,input,select')) startPointer(event, item, 'move') }}>
         {editable && <button type="button" className="magazine-canvas-drag" aria-label={`Move ${item.id}`} onPointerDown={event => startPointer(event, item, 'move')}>Move</button>}
         {active && <div className={`magazine-canvas-actions ${layout.y < 12 ? 'toolbar-below' : 'toolbar-above'}`} onPointerDown={event => event.stopPropagation()}><button type="button" aria-label="Bring forward" title="Bring forward" onMouseDown={event => event.preventDefault()} onClick={() => changeLayer(item, 1)}><ArrowUp/></button><button type="button" aria-label="Send backward" title="Send backward" onMouseDown={event => event.preventDefault()} onClick={() => changeLayer(item, -1)}><ArrowDown/></button><button type="button" aria-label="Duplicate item" title="Duplicate" onMouseDown={event => event.preventDefault()} onClick={() => duplicateItem(item)}><Copy/></button>{sourceImage && <><button type="button" onMouseDown={event => event.preventDefault()} onClick={() => item.id === 'canvas-background' ? onAddImage?.(undefined, true) : onAddImage?.(item.id)}>Replace</button>{item.id !== 'photo' && item.id !== 'canvas-background' && <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => { update({ canvasBackgroundUrl: sourceImage.url, canvasImages: images.filter(image => image.id !== item.id) }); setSelected('canvas-background') }}>Set background</button>}<select aria-label="Image corner radius" value={sourceImage.radius ?? 'sharp'} onChange={event => updateImage(item, { radius: event.target.value as MediaKitCanvasImage['radius'] })}><option value="sharp">Sharp</option><option value="rounded">Rounded</option><option value="circle">Circle</option></select></>}<button type="button" aria-label="Delete item" title="Delete" onMouseDown={event => event.preventDefault()} onClick={() => removeItem(item)}><Trash2/></button></div>}
-        {item.kind === 'image' && sourceImage && <div className={`magazine-canvas-image-frame radius-${sourceImage.radius ?? 'sharp'} ${item.id === 'photo' ? `photo-fit-${deck.photoFit ?? 'face'}` : ''}`}>{sourceImage.url && <Image src={sourceImage.url} alt={sourceImage.alt || 'Media kit image'} fill unoptimized sizes="(max-width: 680px) 45vw, 280px"/>}</div>}
+        {item.kind === 'image' && sourceImage && <div className={`magazine-canvas-image-frame radius-${sourceImage.radius ?? 'sharp'} ${item.id === 'photo' ? `photo-fit-${deck.photoFit ?? 'face'} photo-frame-${deck.photoFrame ?? 'rounded'}` : ''}`}>{sourceImage.url && <Image src={sourceImage.url} alt={sourceImage.alt || 'Media kit image'} fill unoptimized sizes="(max-width: 680px) 45vw, 280px"/>}</div>}
         {item.kind === 'text' && item.id === 'name' && <>{renderTextInput(item, 'Creator name', 'media-kit-name')}<span className="media-kit-name-rule"/></>}
         {item.kind === 'text' && item.id === 'niche' && renderTextInput(item, 'Niche tags', 'media-kit-niche')}
         {item.kind === 'text' && item.id === 'tagline' && renderTextInput(item, 'Short tagline', 'media-kit-tagline')}
