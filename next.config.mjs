@@ -6,6 +6,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async rewrites() {
+    return [{ source: '/d/:slug', destination: '/deck/:slug' }]
+  },
   async headers() {
     return [
       {
